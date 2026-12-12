@@ -18,39 +18,48 @@
 *{box-sizing:border-box;min-width:0;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 "Courier New",ui-monospace,monospace;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-#app{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#app{height:100vh;height:100dvh;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head" "stage stage" "up down";gap:10px 14px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 body{overscroll-behavior:none}
+header{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:clamp(18px,3.2vw,28px);line-height:1.05;color:var(--y);text-shadow:3px 3px 0 var(--edge);letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1 small{font-size:.55em;color:var(--ink);opacity:.8;margin-left:6px}
+.tools{display:flex;gap:8px;flex:none}
+.tool{width:40px;height:40px;border:3px solid var(--edge);background:#3b2f63;color:var(--ink);font:bold 16px/1 inherit;border-radius:8px;cursor:pointer;box-shadow:0 3px 0 var(--edge)}
 #installBtn{width:auto;padding:0 12px;font-size:14px;background:#ffcc2e;color:#120c22}
 #installBtn[hidden]{display:none}
-#stage{width:min(100%,1000px,calc((100vh - 190px) * 2.5));min-width:280px}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-h1{font-size:clamp(20px,4vw,32px);line-height:1.05;color:var(--y);text-shadow:3px 3px 0 var(--edge);letter-spacing:1px}
-h1 small{font-size:.55em;color:var(--ink);opacity:.8;margin-left:6px}
-.tools{display:flex;gap:8px}
-.tool{width:44px;height:44px;border:3px solid var(--edge);background:#3b2f63;color:var(--ink);font:bold 18px/1 inherit;border-radius:8px;cursor:pointer;box-shadow:0 4px 0 var(--edge)}
 .tool:focus-visible,.btn:focus-visible{outline:3px solid var(--y);outline-offset:2px}
-canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid var(--edge);border-radius:10px;box-shadow:0 6px 0 var(--edge);touch-action:none;background:#7cc8ff;cursor:pointer}
-.controls{display:flex;gap:16px;width:min(100%,1000px);justify-content:center}
-.btn{flex:1;max-width:240px;height:clamp(64px,12vh,96px);border:4px solid var(--edge);border-radius:14px;background:var(--y);color:var(--edge);font:bold clamp(28px,6vw,44px)/1 inherit;cursor:pointer;box-shadow:0 7px 0 var(--yd),0 7px 0 4px var(--edge);touch-action:none;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .05s}
-.btn span{font-size:clamp(13px,2.4vw,18px)}
-.btn.on{transform:translateY(6px);box-shadow:0 1px 0 var(--yd),0 1px 0 4px var(--edge);background:#ffe066}
-#down{background:#ff9aa8;box-shadow:0 7px 0 #c45d6d,0 7px 0 4px var(--edge)}
-#down.on{background:#ffc0ca;box-shadow:0 1px 0 #c45d6d,0 1px 0 4px var(--edge)}
-.help{font-size:13px;opacity:.75;text-align:center;max-width:1000px}
+#stage{grid-area:stage;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid var(--edge);border-radius:10px;box-shadow:0 5px 0 var(--edge);touch-action:none;background:#7cc8ff;cursor:pointer}
+.controls{display:contents}
+.btn{width:min(100%,170px);height:clamp(48px,8vh,60px);border:3px solid var(--edge);border-radius:12px;background:var(--y);color:var(--edge);font:bold 24px/1 inherit;cursor:pointer;box-shadow:0 5px 0 var(--yd),0 5px 0 3px var(--edge);touch-action:none;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .05s;margin-bottom:5px}
+.btn span{font-size:14px}
+#up{grid-area:up;justify-self:end}
+#down{grid-area:down;justify-self:start}
+.btn.on{transform:translateY(4px);box-shadow:0 1px 0 var(--yd),0 1px 0 3px var(--edge);background:#ffe066}
+#down{background:#ff9aa8;box-shadow:0 5px 0 #c45d6d,0 5px 0 3px var(--edge)}
+#down.on{background:#ffc0ca;box-shadow:0 1px 0 #c45d6d,0 1px 0 3px var(--edge)}
+/* phones held sideways / short screens: buttons sit beside the game so it gets the full height */
+@media (orientation:landscape) and (max-height:560px){
+  #app{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head head head" "up stage down";gap:6px 10px;padding-top:max(4px,env(safe-area-inset-top))}
+  .tool{width:34px;height:34px;font-size:14px}
+  h1{font-size:18px}
+  .btn{width:clamp(64px,11vw,92px);height:clamp(64px,11vw,92px);align-self:center;justify-self:center;flex-direction:column;gap:2px;font-size:26px}
+  .btn span{font-size:12px}
+}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="stage">
-    <header>
+  <header>
       <h1>NAILONG DASH<small>奶龙</small></h1>
       <div class="tools">
         <button class="tool" id="installBtn" hidden>Install</button>
         <button class="tool" id="pauseBtn" aria-label="Pause">II</button>
         <button class="tool" id="muteBtn" aria-label="Mute sound">♪</button>
-      </div>
-    </header>
+    </div>
+  </header>
+  <div id="stage">
     <canvas id="game" width="800" height="320" aria-label="Nailong Dash game"></canvas>
   </div>
   <div class="controls">
@@ -62,7 +71,11 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
 {
 'use strict';
 // ---------- constants ----------
-const W = 800, H = 320, GROUND = 262, PX = 3;
+let W = 800; // logical width; resize() widens/narrows it to match the screen shape
+let VH = 320; // logical view height; grows on tall (portrait) screens to show more sky
+const MAX_VH = 720;
+const H = 320, GROUND = 262, PX = 3;
+const MIN_W = 600, MAX_W = 1100;
 const GRAVITY = 2600, JUMP_V = 830, JUMP_CUT = 360, FASTFALL = 2.6;
 const COYOTE = 0.08, BUFFER = 0.12;
 const START_SPEED = 380, ACCEL = 7, MAX_SPEED = 960;
@@ -282,7 +295,7 @@ const grassTile = tile(128, 30, g => {
   g.fillStyle = '#4caa40'; g.fillRect(64, 0, 64, 30);
   for (let i = 0; i < 40; i++) { g.fillStyle = '#3f9935'; g.fillRect(Math.floor(Math.random() * 64) * 2, Math.floor(Math.random() * 15) * 2, 2, 4); }
 });
-const NIGHT_STARS = Array.from({ length: 45 }, () => ({ x: Math.random() * W, y: Math.random() * 105, s: Math.random() < 0.2 ? 3 : 2, p: Math.random() * 6 }));
+const NIGHT_STARS = Array.from({ length: 45 }, () => ({ x: Math.random() * MAX_W, y: 105 - Math.random() * (105 + MAX_VH - 320), s: Math.random() < 0.2 ? 3 : 2, p: Math.random() * 6 }));
 const clouds = Array.from({ length: 4 }, (_, i) => ({ x: i * 230 + rand(0, 100), y: rand(14, 70), f: rand(0.08, 0.16) }));
 
 // ---------- audio ----------
@@ -616,7 +629,7 @@ function update(dt) {
   state.night += (target - state.night) * Math.min(1, dt * 1.2);
   for (const c of clouds) {
     c.x -= (state.mode === 'play' ? state.speed * c.f : 12) * dt;
-    if (c.x < -70) { c.x = W + rand(20, 200); c.y = rand(14, 70); }
+    if (c.x < -70) { c.x = W + rand(20, 200); c.y = rand(H - VH + 14, 70); }
   }
 }
 
@@ -643,13 +656,14 @@ function drawBackground() {
   const g = ctx.createLinearGradient(0, 0, 0, 175);
   g.addColorStop(0, mix('#6cc0ff', '#0f1436', n)); g.addColorStop(1, mix('#d4f0ff', '#2b2560', n));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 180);
+  if (VH > H) { ctx.fillStyle = mix('#6cc0ff', '#0f1436', n); ctx.fillRect(0, H - VH, W, VH - H + 1); }
   if (n > 0.05) {
     ctx.globalAlpha = n;
     for (const s of NIGHT_STARS) { ctx.globalAlpha = n * (0.55 + 0.45 * Math.sin(state.anim * 2 + s.p)); ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.s, s.s); }
-    ctx.globalAlpha = n; pixelCircle(680, 40, 18, '#fff5c8'); pixelCircle(690, 34, 14, mix('#6cc0ff', '#0f1436', n));
+    ctx.globalAlpha = n; pixelCircle(W - 120, 40, 18, '#fff5c8'); pixelCircle(W - 110, 34, 14, mix('#6cc0ff', '#0f1436', n));
     ctx.globalAlpha = 1;
   }
-  if (n < 0.95) { ctx.globalAlpha = 1 - n; pixelCircle(680, 42, 22, '#fff0a0'); pixelCircle(680, 42, 16, '#ffe066'); ctx.globalAlpha = 1; }
+  if (n < 0.95) { ctx.globalAlpha = 1 - n; pixelCircle(W - 120, 42, 22, '#fff0a0'); pixelCircle(W - 120, 42, 16, '#ffe066'); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 0.9 - n * 0.6;
   for (const c of clouds) ctx.drawImage(SPR.cloud.c, Math.round(c.x), Math.round(c.y));
   ctx.globalAlpha = 1;
@@ -659,8 +673,9 @@ function drawBackground() {
   tiled(standsTile, state.groundOff, 104 + jumpY, 0.25);
   ctx.fillStyle = '#18244a'; ctx.fillRect(0, 96, W, 6);
   // floodlights
-  ctx.fillStyle = '#5b6b8a'; ctx.fillRect(120, 40, 4, 60); ctx.fillRect(560, 40, 4, 60);
-  ctx.fillStyle = n > 0.3 ? '#fffbd0' : '#e6e6e6'; ctx.fillRect(110, 32, 24, 10); ctx.fillRect(550, 32, 24, 10);
+  ctx.fillStyle = '#5b6b8a'; const l1 = Math.round(W * 0.15), l2 = Math.round(W * 0.7);
+  ctx.fillRect(l1, 40, 4, 60); ctx.fillRect(l2, 40, 4, 60);
+  ctx.fillStyle = n > 0.3 ? '#fffbd0' : '#e6e6e6'; ctx.fillRect(l1 - 10, 32, 24, 10); ctx.fillRect(l2 - 10, 32, 24, 10);
   tiled(wallTile, state.groundOff, 188, 0.4);
   tiled(grassTile, state.groundOff, 206, 0.8);
   ctx.fillStyle = '#57b84a'; ctx.fillRect(0, 230, W, 2);
@@ -674,7 +689,7 @@ function drawBackground() {
     ctx.fillRect(x - 1, 236, 3, 52); ctx.fillText(k * 20 + 'm', x + 18, 282);
   }
   tiled(grassTile, state.groundOff, 292, 1.1);
-  if (n > 0.02) { ctx.fillStyle = 'rgba(15,10,50,' + (n * 0.35) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (n > 0.02) { ctx.fillStyle = 'rgba(15,10,50,' + (n * 0.35) + ')'; ctx.fillRect(0, H - VH, W, VH); }
 }
 function drawSprite(s, x, y) { ctx.drawImage(s.c, Math.round(x), Math.round(y)); }
 function drawPlayer() {
@@ -740,8 +755,13 @@ function drawHUD() {
     txt('SUPER', 146, 20, 12, '#fff');
   }
 }
-function overlay(alpha = 0.45) { ctx.fillStyle = 'rgba(20,12,40,' + alpha + ')'; ctx.fillRect(0, 0, W, H); }
+function overlay(alpha = 0.45) { ctx.fillStyle = 'rgba(20,12,40,' + alpha + ')'; ctx.fillRect(0, -2 * MAX_VH, W, 4 * MAX_VH); }
 function drawScreens() {
+  ctx.save(); ctx.translate(0, -(VH - H) * 0.45); // on tall screens lift menus into the sky
+  drawScreensInner();
+  ctx.restore();
+}
+function drawScreensInner() {
   const m = state.mode;
   if (m === 'title') {
     overlay(0.25);
@@ -772,7 +792,7 @@ function render() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = false;
   const sx = state.shake ? rand(-state.shake, state.shake) : 0, sy = state.shake ? rand(-state.shake, state.shake) * 0.6 : 0;
-  ctx.translate(Math.round(sx), Math.round(sy));
+  ctx.translate(Math.round(sx), Math.round(sy) + (VH - H)); // world is anchored to the bottom
   drawBackground();
   for (const it of state.items) {
     if (it.kind === 'star') {
@@ -792,25 +812,39 @@ function render() {
     const b = playerBox(); ctx.strokeRect(b.x, b.y, b.w, b.h);
     ctx.strokeStyle = '#f0f'; for (const o of state.obstacles) if (!o.dead) { const r = obsBox(o); ctx.strokeRect(r.x, r.y, r.w, r.h); }
   }
-  if (state.mode !== 'title') drawHUD();
   drawScreens();
-  if (state.error) { ctx.setTransform(scale, 0, 0, scale, 0, 0); txt('Oops: ' + state.error, W / 2, H - 14, 13, '#ff8080'); }
+  ctx.setTransform(scale, 0, 0, scale, 0, 0); // HUD sits at the very top of the screen
+  if (state.mode !== 'title') drawHUD();
+  if (state.error) { ctx.setTransform(scale, 0, 0, scale, 0, 0); txt('Oops: ' + state.error, W / 2, VH - 14, 13, '#ff8080'); }
 }
 
 // ---------- sizing ----------
 let scale = 1;
+const stageEl = document.getElementById('stage');
+const BORDER = 8; // canvas border, both sides
 function resize() {
-  const r = cv.getBoundingClientRect();
-  const cssW = r.width || W;
-  cv.style.height = (cssW * H / W) + 'px';
+  const aw = Math.max(200, stageEl.clientWidth - BORDER);
+  const ah = Math.max(120, stageEl.clientHeight - BORDER - 6);
+  // widen or narrow the game world to the screen's shape (within limits that keep it fair)
+  W = Math.round(clamp(H * aw / ah, MIN_W, MAX_W));
+  VH = Math.round(clamp(W * ah / aw, H, MAX_VH));
+  let cssW = aw, cssH = aw * VH / W;
+  if (cssH > ah) { cssH = ah; cssW = ah * W / VH; }
+  cv.style.width = Math.floor(cssW + BORDER) + 'px';
+  cv.style.height = Math.floor(cssH + BORDER) + 'px';
   const dpr = window.devicePixelRatio || 1;
-  const k = Math.max(1, cssW * dpr / W);
-  const nw = Math.round(W * k), nh = Math.round(H * k);
+  const k = clamp(cssW * dpr / W, 1, 4);
+  const nw = Math.round(W * k), nh = Math.round(VH * k);
   if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; }
   scale = cv.width / W;
+  for (const c of clouds) { if (c.x > W + 220) c.x = rand(0, W); c.y = rand(H - VH + 14, 70); }
 }
-if (window.ResizeObserver) { const ro = new ResizeObserver(resize); ro.observe(document.getElementById('stage')); }
-window.addEventListener('resize', resize);
+let resizeQueued = false;
+const queueResize = () => { if (!resizeQueued) { resizeQueued = true; requestAnimationFrame(() => { resizeQueued = false; resize(); }); } };
+if (window.ResizeObserver) { const ro = new ResizeObserver(queueResize); ro.observe(stageEl); }
+window.addEventListener('resize', queueResize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', queueResize);
 resize();
 
 // ---------- self-test (runs once on load; results in the console) ----------
