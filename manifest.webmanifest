@@ -1,0 +1,19 @@
+{
+  "name": "Nailong Dash",
+  "short_name": "Nailong Dash",
+  "description": "A pixel-art endless runner: jump hurdles, duck under bees and drink milk as a chubby yellow dino.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#241b3d",
+  "theme_color": "#241b3d",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

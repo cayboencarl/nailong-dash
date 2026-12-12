@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nailong Dash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#241b3d">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nailong Dash">
+<meta name="claude:search" content="Nailong Dash is a pixel-art endless runner game in the style of the offline browser dinosaur game. A chubby yellow dino races along a red stadium running track, jumping over hurdles, cones and cacti and ducking under angry bees, using on-screen up and down arrow buttons or the keyboard. It has milk bottles to collect, a star power-up, day and night cycles, a cheering crowd and sound effects.">
+<style>
+:root{color-scheme:dark;--bg:#241b3d;--ink:#fff7e0;--y:#ffcc2e;--yd:#c9860c;--edge:#120c22}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Courier New",ui-monospace,monospace;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#app{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+body{overscroll-behavior:none}
+#installBtn{width:auto;padding:0 12px;font-size:14px;background:#ffcc2e;color:#120c22}
+#installBtn[hidden]{display:none}
+#stage{width:min(100%,1000px,calc((100vh - 190px) * 2.5));min-width:280px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+h1{font-size:clamp(20px,4vw,32px);line-height:1.05;color:var(--y);text-shadow:3px 3px 0 var(--edge);letter-spacing:1px}
+h1 small{font-size:.55em;color:var(--ink);opacity:.8;margin-left:6px}
+.tools{display:flex;gap:8px}
+.tool{width:44px;height:44px;border:3px solid var(--edge);background:#3b2f63;color:var(--ink);font:bold 18px/1 inherit;border-radius:8px;cursor:pointer;box-shadow:0 4px 0 var(--edge)}
+.tool:focus-visible,.btn:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid var(--edge);border-radius:10px;box-shadow:0 6px 0 var(--edge);touch-action:none;background:#7cc8ff;cursor:pointer}
+.controls{display:flex;gap:16px;width:min(100%,1000px);justify-content:center}
+.btn{flex:1;max-width:240px;height:clamp(64px,12vh,96px);border:4px solid var(--edge);border-radius:14px;background:var(--y);color:var(--edge);font:bold clamp(28px,6vw,44px)/1 inherit;cursor:pointer;box-shadow:0 7px 0 var(--yd),0 7px 0 4px var(--edge);touch-action:none;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .05s}
+.btn span{font-size:clamp(13px,2.4vw,18px)}
+.btn.on{transform:translateY(6px);box-shadow:0 1px 0 var(--yd),0 1px 0 4px var(--edge);background:#ffe066}
+#down{background:#ff9aa8;box-shadow:0 7px 0 #c45d6d,0 7px 0 4px var(--edge)}
+#down.on{background:#ffc0ca;box-shadow:0 1px 0 #c45d6d,0 1px 0 4px var(--edge)}
+.help{font-size:13px;opacity:.75;text-align:center;max-width:1000px}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <header>
+      <h1>NAILONG DASH<small>奶龙</small></h1>
+      <div class="tools">
+        <button class="tool" id="installBtn" hidden>Install</button>
+        <button class="tool" id="pauseBtn" aria-label="Pause">II</button>
+        <button class="tool" id="muteBtn" aria-label="Mute sound">♪</button>
+      </div>
+    </header>
+    <canvas id="game" width="800" height="320" aria-label="Nailong Dash game"></canvas>
+  </div>
+  <div class="controls">
+    <button class="btn" id="up" aria-label="Jump">▲<span>JUMP</span></button>
+    <button class="btn" id="down" aria-label="Duck">▼<span>DUCK</span></button>
+  </div>
+</div>
+<script>
+{
+'use strict';
+// ---------- constants ----------
+const W = 800, H = 320, GROUND = 262, PX = 3;
+const GRAVITY = 2600, JUMP_V = 830, JUMP_CUT = 360, FASTFALL = 2.6;
+const COYOTE = 0.08, BUFFER = 0.12;
+const START_SPEED = 380, ACCEL = 7, MAX_SPEED = 960;
+const POWER_TIME = 6;
+
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- sprite builder ----------
+const warned = new Set();
+function makeSprite(rows, pal, opt = {}) {
+  const px = opt.px || PX;
+  const h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const pad = opt.outline ? 1 : 0;
+  const c = document.createElement('canvas');
+  c.width = (w + pad * 2) * px; c.height = (h + pad * 2) * px;
+  const g = c.getContext('2d');
+  const filled = (x, y) => y >= 0 && y < h && x >= 0 && x < rows[y].length && rows[y][x] !== '.';
+  let minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
+  if (opt.outline) {
+    g.fillStyle = opt.mono || opt.outline;
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+      if (filled(x, y)) continue;
+      if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))
+        g.fillRect((x + pad) * px, (y + pad) * px, px, px);
+    }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < rows[y].length; x++) {
+    const ch = rows[y][x];
+    if (ch === '.') continue;
+    const col = opt.mono || pal[ch];
+    if (!col) { if (!warned.has(ch)) { warned.add(ch); console.warn('[sprite] unknown pixel char', ch); } continue; }
+    g.fillStyle = col;
+    g.fillRect((x + pad) * px, (y + pad) * px, px, px);
+    minX = Math.min(minX, x + pad); maxX = Math.max(maxX, x + pad);
+    minY = Math.min(minY, y + pad); maxY = Math.max(maxY, y + pad);
+  }
+  return { c, w: c.width, h: c.height, rows, pal, opt,
+    box: { x: minX * px, y: minY * px, w: (maxX - minX + 1) * px, h: (maxY - minY + 1) * px } };
+}
+function silhouette(s, color) {
+  const key = 'sil' + color;
+  if (!s[key]) s[key] = makeSprite(s.rows, s.pal, Object.assign({}, s.opt, { mono: color }));
+  return s[key];
+}
+function setFace(rows, y0, x0, face) {
+  const r = rows.slice();
+  face.forEach((line, dy) => {
+    const row = r[y0 + dy].split('');
+    for (let dx = 0; dx < line.length; dx++) if (line[dx] !== ' ') row[x0 + dx] = line[dx];
+    r[y0 + dy] = row.join('');
+  });
+  return r;
+}
+
+// ---------- Nailong (original pixel art, chubby yellow dino) ----------
+const NL = { O:'#b8760a', Y:'#ffcc2e', C:'#fff0bd', A:'#f0b014', E:'#3d9b4a', K:'#1e1408', W:'#ffffff', P:'#ff9aa8', M:'#9c2f24', B:'#8a5226' };
+const BODY = [
+  '..........OOOOOO........',
+  '........OOYYYYYYOO......',
+  '.......OYYYYYYYYYYO.....',
+  '......OYYYYYYYYYYYYO....',
+  '......OYYYYYYYYYYYYYO...',
+  '.....OYYYYYYYYYEEYYYO...',
+  '.....OYYYYYYYYEKWEYYYO..',
+  '.....OYYYYYYYYEKKEYYYO..',
+  '.....OYYYYYYYYYEEYYYYO..',
+  '.....OYYYYYYYYPPYYYMMO..',
+  '.....OYYYYYYYYYYYYYMMO..',
+  '.....OYYYYYYYYYYYYYYO...',
+  '....OYYYYYYCCCCCYYYO....',
+  '...OYYYYYCCCCCCCCYAO....',
+  'OO.OYYYYCCCCCCCCCYAAO...',
+  'OYOYYYYYCCCCCCCCCYO.....',
+  '.OYYYYYYCCCCCCCCYO......',
+  '..OOYYYYYCCCCCCYO.......',
+  '....OYYYYYYYYYYO........',
+];
+const LEGS_A = ['.....OYYO..OYYO.........', '.....BBBB..BBBB.........'];
+const LEGS_B = ['......OYYOOYYO..........', '......BBB...BBB.........'];
+const LEGS_J = ['.....OYYYYYYO...........', '.....BBB..BBB...........'];
+const FACE_BLINK = ['YYYY', 'YYYY', 'KKKK', 'YYYY'];
+const FACE_HAPPY = ['YYYY', 'YKKY', 'KYYK', 'YYYY'];
+const FACE_DEAD  = ['KYYK', 'YKKY', 'YKKY', 'KYYK'];
+const face = f => f ? setFace(BODY, 5, 14, f) : BODY;
+
+const CROUCH = [
+  '............OOOOOO.......',
+  '..........OOYYYYYYOO.....',
+  '.........OYYYYYYYEEYYO...',
+  '.........OYYYYYYEKWEYYO..',
+  '..OOOOOOOYYYYYYYEKKEYYO..',
+  'OOYYYYYYYYYYYYYYYEEYYYYO.',
+  'OYYYYYYYYYYYYYYPPYYYYMMO.',
+  '.OYYYYCCCCCCCCCYYYYYYMMO.',
+  '..OYYCCCCCCCCCCCYYYYYYO..',
+  '...OYYCCCCCCCCCYYAAYOO...',
+  '....OOYYYYYYYYYYYYYO.....',
+];
+
+const SPR = {};
+SPR.run = {
+  normal: [makeSprite(BODY.concat(LEGS_A), NL), makeSprite(BODY.concat(LEGS_B), NL)],
+  blink:  [makeSprite(face(FACE_BLINK).concat(LEGS_A), NL), makeSprite(face(FACE_BLINK).concat(LEGS_B), NL)],
+  happy:  [makeSprite(face(FACE_HAPPY).concat(LEGS_A), NL), makeSprite(face(FACE_HAPPY).concat(LEGS_B), NL)],
+};
+SPR.jump = { normal: makeSprite(BODY.concat(LEGS_J), NL), happy: makeSprite(face(FACE_HAPPY).concat(LEGS_J), NL) };
+let deadRows = setFace(face(FACE_DEAD), 9, 18, ['MMM', 'MMM']);
+SPR.dead = makeSprite(deadRows.concat(LEGS_A), NL);
+SPR.crouch = [
+  makeSprite(CROUCH.concat(['.....BBB.....BBB.........']), NL),
+  makeSprite(CROUCH.concat(['......BBB...BBB..........']), NL),
+];
+// hand-tuned hitboxes (px inside the sprite)
+const HB = { stand: { x: 15, y: 3, w: 48, h: 57 }, crouch: { x: 6, y: 6, w: 63, h: 27 } };
+
+// ---------- obstacles & items ----------
+const OUT = '#2a1a10';
+SPR.cone = makeSprite([
+  '....o....', '...oOo...', '...oOo...', '...oWo...', '..oWWWo..', '..oOOOo..',
+  '..oOOOo..', '.oWWWWWo.', '.oOOOOOo.', 'oOOOOOOOo', 'KKKKKKKKK',
+], { o:'#d95500', O:'#ff7a1a', W:'#ffffff', K:'#3a3a48' }, { outline: OUT });
+SPR.cactus = makeSprite([
+  '....gg....', '...gGGg...', '...gGGg.g.', '.g.gGGggGg', 'gGggGGgGGg', 'gGGgGGGGg.',
+  '.gGGGGGg..', '...gGGg...', '...gGFg...', '...gGGg...', '.PPPPPPPP.', '.pPPPPPPp.',
+  '..pPPPPp..', '..pPPPPp..', '...pppp...',
+], { g:'#2f8f3a', G:'#5cc85c', F:'#ff7fb0', P:'#e07c4f', p:'#a34f2e' }, { outline: OUT });
+SPR.hurdle = makeSprite([
+  'RRWWRRWWRRWWRR', 'RRWWRRWWRRWWRR', '.K..........K.', '.K..........K.', '.K..........K.',
+  '.K..........K.', '.K..........K.', '.K..........K.', '.K..........K.', '.K..........K.',
+  '.K..........K.', '.K..........K.', 'KKK........KKK',
+], { R:'#e83a3a', W:'#ffffff', K:'#6b6b7a' }, { outline: OUT });
+const BEE_BODY = [
+  '...KYYKKYYKK...', '..KWKYKKYYKKKK.', '..KKKYKKYYKKK..', '.M.KYYKKYYKK...', '....KKKKKKK....',
+];
+const BEE_PAL = { K:'#2a2018', Y:'#ffd23a', W:'#ffffff', M:'#ff5050', w:'#cfefff', V:'#ffffff' };
+SPR.bee = [
+  makeSprite(['......wV..wV...', '.....wVVwwVVw..', '......wwwwww...'].concat(BEE_BODY), BEE_PAL, { outline: OUT }),
+  makeSprite(['...............', '...............', '.....wVVwwVVw..'].concat(BEE_BODY), BEE_PAL, { outline: OUT }),
+];
+SPR.milk = makeSprite([
+  '..bbb..', '..bbb..', '..WWW..', '.WWWWW.', 'WWWWWWW', 'WbbbbbW', 'WbWWWbW', 'WbbbbbW', 'WWWWWWW', '.WWWWW.',
+], { b:'#4aa3ff', W:'#ffffff' }, { outline: '#2b4f7a' });
+SPR.star = makeSprite([
+  '....Y....', '...YYY...', '...YWY...', 'YYYYYYYYY', '.YYYKYKY.', '..YYYYY..', '..YYYYY..', '.YYY.YYY.', '.YY...YY.',
+], { Y:'#ffd700', W:'#fffbe0', K:'#6b4a00' }, { outline: '#8a5a00' });
+SPR.heart = makeSprite(['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], { R:'#ff5d8f' }, { px: 2 });
+SPR.cloud = makeSprite([
+  '....WWWW......', '..WWWWWWWW.WW.', '.WWWWWWWWWWWWW', 'WWWWWWWWWWWWWW', '.WWWWWWWWWWWW.',
+], { W:'#ffffff' }, { px: 4 });
+SPR.milkIcon = makeSprite(SPR.milk.rows, SPR.milk.pal, { outline: '#2b4f7a', px: 2 });
+
+function hitbox(s, inset) { return { x: s.box.x + inset, y: s.box.y + inset, w: s.box.w - inset * 2, h: s.box.h - inset * 2 }; }
+const OBS = {
+  cone:   { spr: SPR.cone, hb: hitbox(SPR.cone, 5) },
+  cactus: { spr: SPR.cactus, hb: hitbox(SPR.cactus, 5) },
+  hurdle: { spr: SPR.hurdle, hb: hitbox(SPR.hurdle, 4) },
+  bee:    { spr: SPR.bee[0], hb: hitbox(SPR.bee[0], 5) },
+};
+// bee hitbox should only cover the body (rows 3..7), not the wings
+OBS.bee.hb = { x: 3 * PX + 4, y: 4 * PX + 3, w: 12 * PX - 8, h: 5 * PX - 5 };
+const BEE_BOB = 2;
+const standSpr = SPR.run.normal[0], crouchSpr = SPR.crouch[0];
+const STAND_TOP = GROUND - standSpr.h + HB.stand.y;
+const CROUCH_TOP = GROUND - crouchSpr.h + HB.crouch.y;
+// bee heights derived from the player's real hitboxes so they are always fair
+const BEE_Y = {
+  low:  GROUND - 6 - (OBS.bee.hb.y + OBS.bee.hb.h),               // jump over it
+  mid:  CROUCH_TOP - 10 - BEE_BOB - (OBS.bee.hb.y + OBS.bee.hb.h), // duck under it
+  high: STAND_TOP - 16 - BEE_BOB - (OBS.bee.hb.y + OBS.bee.hb.h),  // just keep running
+};
+const minGap = s => s * 0.78 + 50;
+
+// ---------- background tiles ----------
+function tile(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return c; }
+const SKIN = ['#f5c9a0', '#d79b6c', '#8d5a3b', '#ffe0bd'];
+const SHIRT = ['#ff5d5d', '#ffd23a', '#4aa3ff', '#7cdc6c', '#ff8fd0', '#ffffff', '#b38bff'];
+const standsTile = tile(480, 84, g => {
+  for (let r = 0; r < 6; r++) {
+    const y = r * 14;
+    g.fillStyle = r % 2 ? '#3a5aa6' : '#34519a'; g.fillRect(0, y, 480, 14);
+    for (let x = 0; x < 480; x += 12) {
+      g.fillStyle = '#24386b'; g.fillRect(x + 2, y + 9, 8, 4);
+      if (Math.random() < 0.6) {
+        g.fillStyle = pick(SHIRT); g.fillRect(x + 3, y + 6, 6, 6);
+        g.fillStyle = pick(SKIN); g.fillRect(x + 4, y + 1, 4, 5);
+        if (Math.random() < 0.15) { g.fillStyle = '#ffcc2e'; g.fillRect(x + 4, y - 1, 4, 2); }
+      }
+    }
+  }
+});
+const ADS = [['MILK!', '#4aa3ff', '#fff'], ['NAILONG', '#ffcc2e', '#1e1408'], ['GO GO GO', '#ff5d5d', '#fff'], ['ZOOM', '#7cdc6c', '#123'], ['NOM NOM', '#ff8fd0', '#fff']];
+const wallTile = tile(750, 18, g => {
+  g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, 750, 18);
+  g.font = 'bold 12px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  ADS.forEach((a, i) => {
+    const x = i * 150 + 8;
+    g.fillStyle = a[1]; g.fillRect(x, 2, 134, 14);
+    g.fillStyle = a[2]; g.fillText(a[0], x + 67, 10);
+  });
+  g.fillStyle = '#b8a888'; g.fillRect(0, 16, 750, 2);
+});
+const trackTile = tile(256, 60, g => {
+  g.fillStyle = '#d4493a'; g.fillRect(0, 0, 256, 60);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = Math.random() < 0.5 ? '#c13d30' : '#e05a4a';
+    g.fillRect(Math.floor(Math.random() * 128) * 2, Math.floor(Math.random() * 30) * 2, 2, 2);
+  }
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 57, 256, 3);
+});
+const grassTile = tile(128, 30, g => {
+  g.fillStyle = '#57b84a'; g.fillRect(0, 0, 64, 30);
+  g.fillStyle = '#4caa40'; g.fillRect(64, 0, 64, 30);
+  for (let i = 0; i < 40; i++) { g.fillStyle = '#3f9935'; g.fillRect(Math.floor(Math.random() * 64) * 2, Math.floor(Math.random() * 15) * 2, 2, 4); }
+});
+const NIGHT_STARS = Array.from({ length: 45 }, () => ({ x: Math.random() * W, y: Math.random() * 105, s: Math.random() < 0.2 ? 3 : 2, p: Math.random() * 6 }));
+const clouds = Array.from({ length: 4 }, (_, i) => ({ x: i * 230 + rand(0, 100), y: rand(14, 70), f: rand(0.08, 0.16) }));
+
+// ---------- audio ----------
+let actx = null;
+let muted = false;
+try { muted = localStorage.getItem('nailong-mute') === '1'; } catch (e) {}
+function audio() {
+  if (!actx) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+function tone(f1, f2, dur, type = 'square', vol = 0.06, delay = 0) {
+  if (muted || !actx) return;
+  try {
+    const t0 = actx.currentTime + delay;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function noise(dur, vol, freq, delay = 0) {
+  if (muted || !actx) return;
+  try {
+    const t0 = actx.currentTime + delay;
+    const n = Math.max(1, Math.floor(actx.sampleRate * dur));
+    const buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t0); src.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  jump()  { tone(380, 820, 0.13, 'square', 0.05); },
+  land()  { tone(140, 70, 0.07, 'triangle', 0.08); },
+  milk()  { tone(880, 1320, 0.07, 'square', 0.045); tone(1320, 1760, 0.09, 'square', 0.045, 0.07); },
+  point() { tone(988, 0, 0.08, 'square', 0.04); tone(1319, 0, 0.14, 'square', 0.04, 0.08); },
+  hit()   { tone(320, 50, 0.4, 'sawtooth', 0.08); noise(0.22, 0.15, 900); },
+  toot()  { tone(150, 60, 0.32, 'sawtooth', 0.07); noise(0.3, 0.07, 350); },
+  power() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0, 0.1, 'square', 0.045, i * 0.06)); },
+  smash() { noise(0.15, 0.2, 2500); tone(600, 1200, 0.1, 'square', 0.04); },
+  beep()  { tone(660, 0, 0.14, 'square', 0.05); },
+  bang()  { noise(0.3, 0.3, 3000); tone(1047, 0, 0.2, 'square', 0.05, 0.02); },
+  best()  { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0, 0.13, 'triangle', 0.06, i * 0.09)); },
+};
+
+// ---------- state ----------
+let best = 0;
+try { best = Math.max(0, parseInt(localStorage.getItem('nailong-best') || '0', 10) || 0); } catch (e) {}
+const state = { mode: 'title', anim: 0, t: 0, speed: 0, dist: 0, bonus: 0, score: 0, obstacles: [], items: [], parts: [],
+  gapLeft: 0, power: 0, night: 0, shake: 0, overT: 0, cd: 0, cdStep: -1, bubble: null, bubbleTimer: 5, milk: 0,
+  nextMilestone: 100, cheer: 0, newBest: false, groundOff: 0, prevMode: 'play', error: null };
+const player = { x: 80, bottom: GROUND, vy: 0, onGround: true, crouch: false, frameT: 0, frame: 0, coyote: 0,
+  buffer: 0, blinkT: 2, blink: 0, happy: 0, tooted: false, squash: 0 };
+const held = { jump: new Set(), duck: new Set() };
+const isJumpHeld = () => held.jump.size > 0;
+const isDuckHeld = () => held.duck.size > 0;
+
+const QUIPS = ['Nailong!', 'Weee~', 'Milk pls!', 'Am I fast?', 'Zoom zoom', 'Hehe~', 'Tummy power!', 'Catch me!', 'I am speed', 'Nom?'];
+const OOFS = ['Oof!', 'My belly...', 'Not again!', 'Ouchie', 'I saw stars', 'Wah!'];
+function say(text, t = 1.6) { state.bubble = { text, t }; }
+
+function resetRun() {
+  Object.assign(state, { t: 0, speed: START_SPEED, dist: 0, bonus: 0, score: 0, obstacles: [], items: [], parts: [],
+    gapLeft: W * 0.55, power: 0, shake: 0, milk: 0, nextMilestone: 100, newBest: false, bubble: null,
+    bubbleTimer: rand(4, 7), cheer: 0, groundOff: 0 });
+  Object.assign(player, { bottom: GROUND, vy: 0, onGround: true, crouch: false, frameT: 0, frame: 0, coyote: 0,
+    buffer: 0, happy: 0, tooted: false, squash: 0 });
+}
+function startCountdown() { resetRun(); state.mode = 'countdown'; state.cd = 0; state.cdStep = -1; }
+
+// ---------- particles ----------
+function addP(o) {
+  if (state.parts.length > 260) state.parts.shift();
+  const p = Object.assign({ vx: 0, vy: 0, g: 0, life: 1, size: 4, color: '#fff', type: 'rect', rot: 0, vr: 0 }, o);
+  p.max = p.life; state.parts.push(p);
+}
+function dust(x, y, n = 5) { for (let i = 0; i < n; i++) addP({ x, y: y - 2, vx: rand(-90, 10), vy: rand(-80, -20), g: 300, life: rand(0.25, 0.45), size: rand(3, 6), color: '#f3d9b0' }); }
+function popText(x, y, text, color = '#fff') { addP({ type: 'text', x, y, vy: -60, life: 0.9, text, color }); }
+function confetti(n = 40) { for (let i = 0; i < n; i++) addP({ x: rand(0, W), y: rand(-20, 0), vx: rand(-40, 40), vy: rand(60, 160), g: 60, life: rand(1.2, 2.2), size: 4, color: pick(SHIRT), vr: rand(-8, 8) }); }
+
+// ---------- spawning ----------
+function spawn() {
+  const s = state.score, speed = state.speed;
+  const baseX = W + 20 + state.gapLeft;
+  let totalW = 0;
+  const r = Math.random();
+  if (s > 180 && r < 0.27) {
+    let lvl = Math.random();
+    const kind = s > 400 ? (lvl < 0.35 ? 'low' : lvl < 0.8 ? 'mid' : 'high') : (lvl < 0.45 ? 'low' : 'mid');
+    const extra = s > 500 ? rand(0, 60) : 0;
+    state.obstacles.push({ kind: 'bee', x: baseX, y: BEE_Y[kind], bobY: 0, spr: SPR.bee[0], hb: OBS.bee.hb, phase: rand(0, 6), extra, lvl: kind });
+    totalW = SPR.bee[0].w;
+  } else {
+    const kinds = ['cone', 'cactus'];
+    if (s > 80) kinds.push('hurdle');
+    const kind = pick(kinds);
+    let count = 1;
+    if (kind !== 'hurdle' && s > 140 && Math.random() < 0.35) count = s > 450 && Math.random() < 0.4 ? 3 : 2;
+    const def = OBS[kind];
+    for (let i = 0; i < count; i++) {
+      state.obstacles.push({ kind, x: baseX + totalW, y: GROUND - def.spr.h + 3, bobY: 0, spr: def.spr, hb: def.hb });
+      totalW += def.spr.w + 4;
+    }
+  }
+  const short = Math.random() < 0.18;
+  const gap = minGap(speed) + rand(0, speed * (short ? 0.15 : 0.9));
+  state.gapLeft += totalW + gap;
+  // collectibles sit in the middle of the gap so they never overlap an obstacle
+  const ix = baseX + totalW + gap / 2;
+  if (s > 300 && state.power <= 0 && Math.random() < 0.06) addItem('star', ix);
+  else if (Math.random() < 0.38) addItem('milk', ix);
+}
+function addItem(kind, x) {
+  const spr = SPR[kind];
+  const air = Math.random() < 0.5;
+  const baseY = air ? GROUND - 120 - spr.h : GROUND - 10 - spr.h;
+  state.items.push({ kind, x, baseY, y: baseY, spr, phase: rand(0, 6) });
+}
+
+// ---------- collision ----------
+function playerBox() {
+  const spr = currentSprite();
+  const hb = player.crouch ? HB.crouch : HB.stand;
+  return { x: player.x + hb.x, y: player.bottom - spr.h + hb.y, w: hb.w, h: hb.h };
+}
+function obsBox(o) { return { x: o.x + o.hb.x, y: o.y + (o.bobY || 0) + o.hb.y, w: o.hb.w, h: o.hb.h }; }
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+// ---------- input ----------
+function pressJump(src) {
+  audio();
+  const first = !held.jump.has(src);
+  held.jump.add(src);
+  if (!first) return;
+  if (state.mode === 'title') startCountdown();
+  else if (state.mode === 'over' && state.overT > 0.6) startCountdown();
+  else if (state.mode === 'paused') resume();
+  else if (state.mode === 'play') player.buffer = BUFFER;
+}
+function releaseJump(src) { held.jump.delete(src); }
+function pressDuck(src) { audio(); held.duck.add(src); }
+function releaseDuck(src) { held.duck.delete(src); }
+function clearHeld() { held.jump.clear(); held.duck.clear(); document.querySelectorAll('.btn.on').forEach(b => b.classList.remove('on')); }
+function pause() { if (state.mode === 'play' || state.mode === 'countdown') { state.prevMode = state.mode; state.mode = 'paused'; clearHeld(); } }
+function resume() { if (state.mode === 'paused') { state.mode = state.prevMode; last = performance.now(); } }
+function togglePause() { state.mode === 'paused' ? resume() : pause(); }
+function setMute(m) {
+  muted = m;
+  const b = document.getElementById('muteBtn');
+  b.textContent = muted ? '×' : '♪'; b.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+  try { localStorage.setItem('nailong-mute', muted ? '1' : '0'); } catch (e) {}
+}
+
+const JUMP_KEYS = ['ArrowUp', 'Space', 'KeyW'], DUCK_KEYS = ['ArrowDown', 'KeyS'];
+window.addEventListener('keydown', e => {
+  const k = e.code;
+  if (JUMP_KEYS.includes(k) || DUCK_KEYS.includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  if (JUMP_KEYS.includes(k)) { pressJump('k' + k); document.getElementById('up').classList.add('on'); }
+  else if (DUCK_KEYS.includes(k)) { pressDuck('k' + k); document.getElementById('down').classList.add('on'); }
+  else if (k === 'Enter') { if (state.mode === 'title' || (state.mode === 'over' && state.overT > 0.6)) { audio(); startCountdown(); } else if (state.mode === 'paused') resume(); }
+  else if (k === 'KeyP' || k === 'Escape') togglePause();
+  else if (k === 'KeyM') setMute(!muted);
+  else if (k === 'KeyH') debugBoxes = !debugBoxes;
+});
+window.addEventListener('keyup', e => {
+  const k = e.code;
+  if (JUMP_KEYS.includes(k)) { releaseJump('k' + k); if (![...held.jump].some(s => s[0] === 'k')) document.getElementById('up').classList.remove('on'); }
+  if (DUCK_KEYS.includes(k)) { releaseDuck('k' + k); if (![...held.duck].some(s => s[0] === 'k')) document.getElementById('down').classList.remove('on'); }
+});
+function bindHold(el, press, release, id) {
+  const down = e => {
+    e.preventDefault();
+    const src = id + e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.classList.add('on'); press(src);
+  };
+  const up = e => { release(id + e.pointerId); if (![...held.jump, ...held.duck].some(s => s.startsWith(id))) el.classList.remove('on'); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindHold(document.getElementById('up'), pressJump, releaseJump, 'u');
+bindHold(document.getElementById('down'), pressDuck, releaseDuck, 'd');
+bindHold(cv, pressJump, releaseJump, 'c');
+document.getElementById('pauseBtn').addEventListener('click', e => { audio(); togglePause(); e.currentTarget.blur(); });
+document.getElementById('muteBtn').addEventListener('click', e => { audio(); setMute(!muted); e.currentTarget.blur(); });
+window.addEventListener('blur', () => { pause(); clearHeld(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); clearHeld(); } });
+setMute(muted);
+
+// ---------- update ----------
+let debugBoxes = false;
+function jump() {
+  player.vy = -JUMP_V; player.onGround = false; player.coyote = 0; player.buffer = 0; player.squash = -0.6;
+  sfx.jump(); dust(player.x + 30, GROUND, 4);
+}
+function updatePlayer(dt) {
+  const duck = isDuckHeld();
+  if (player.buffer > 0) player.buffer -= dt;
+  if (player.onGround) player.coyote = COYOTE; else player.coyote -= dt;
+  if (player.buffer > 0 && player.coyote > 0) jump();
+  if (!isJumpHeld() && player.vy < -JUMP_CUT) player.vy = -JUMP_CUT;   // short hop on early release
+  let g = GRAVITY;
+  if (!player.onGround && duck) {
+    g *= FASTFALL;
+    if (!player.tooted) {
+      player.tooted = true; sfx.toot();
+      for (let i = 0; i < 6; i++) addP({ type: 'cloud', x: player.x + 4, y: player.bottom - 22, vx: rand(-160, -60), vy: rand(-40, 30), life: rand(0.5, 0.9), size: rand(6, 11), color: '#b9dc8c' });
+      popText(player.x - 10, player.bottom - 40, 'pfft~', '#d6f5a8');
+    }
+  }
+  player.vy += g * dt;
+  player.bottom += player.vy * dt;
+  if (player.bottom >= GROUND) {
+    if (!player.onGround) { player.squash = 0.7; sfx.land(); dust(player.x + 30, GROUND, 6); }
+    player.bottom = GROUND; player.vy = 0; player.onGround = true; player.tooted = false;
+  } else player.onGround = false;
+  player.crouch = player.onGround && duck;
+  player.squash *= Math.pow(0.0005, dt);
+  player.frameT += dt * (6 + state.speed / 70);
+  player.frame = Math.floor(player.frameT) % 2;
+  player.blinkT -= dt;
+  if (player.blinkT < 0) { player.blink = 0.12; player.blinkT = rand(2, 5); }
+  if (player.blink > 0) player.blink -= dt;
+  if (player.happy > 0) player.happy -= dt;
+  if (player.onGround && !player.crouch && Math.random() < dt * 8) dust(player.x + 22, GROUND, 1);
+}
+function currentSprite() {
+  if (state.mode === 'over') return SPR.dead;
+  if (player.crouch) return SPR.crouch[player.frame];
+  const mood = player.happy > 0 ? 'happy' : 'normal';
+  if (!player.onGround) return SPR.jump[mood];
+  if (state.mode === 'title' || state.mode === 'countdown') return player.blink > 0 ? SPR.run.blink[0] : SPR.run.normal[0];
+  return player.happy > 0 ? SPR.run.happy[player.frame] : player.blink > 0 ? SPR.run.blink[player.frame] : SPR.run.normal[player.frame];
+}
+function die() {
+  state.mode = 'over'; state.overT = 0; state.shake = reduceMotion ? 0 : 14;
+  clearHeld(); sfx.hit(); say(pick(OOFS), 3);
+  for (let i = 0; i < 10; i++) addP({ type: 'star', x: player.x + 40, y: player.bottom - 50, vx: rand(-200, 200), vy: rand(-260, -60), g: 500, life: rand(0.6, 1), size: 6, color: '#ffd700' });
+  if (state.score > best) {
+    best = state.score; state.newBest = true;
+    try { localStorage.setItem('nailong-best', String(best)); } catch (e) {}
+    setTimeout(() => { if (state.mode === 'over') { sfx.best(); confetti(60); } }, 350);
+  }
+}
+function updatePlay(dt) {
+  state.t += dt;
+  state.speed = Math.min(MAX_SPEED, START_SPEED + state.t * ACCEL);
+  const move = state.speed * dt;
+  state.dist += move; state.groundOff += move;
+  state.score = Math.floor(state.dist / 40) + state.bonus;
+  updatePlayer(dt);
+
+  state.gapLeft -= move;
+  let guard = 0;
+  while (state.gapLeft <= 0 && guard++ < 5) spawn();
+
+  const pb = playerBox();
+  for (const o of state.obstacles) {
+    if (o.dead) { o.x += o.vx * dt; o.y += o.vy * dt; o.vy += 1800 * dt; o.rot += o.vr * dt; continue; }
+    o.x -= move + (o.extra || 0) * dt;
+    if (o.kind === 'bee') { o.phase += dt * 6; o.bobY = Math.sin(o.phase) * BEE_BOB; o.spr = SPR.bee[Math.floor(state.anim * 14) % 2]; }
+    if (overlap(pb, obsBox(o))) {
+      if (state.power > 0) {
+        o.dead = true; o.vx = rand(200, 400); o.vy = rand(-700, -450); o.rot = 0; o.vr = rand(-14, 14);
+        state.bonus += 10; sfx.smash(); popText(o.x + 20, o.y, '+10 BONK', '#ffe066'); state.shake = reduceMotion ? 0 : 5;
+      } else { die(); return; }
+    }
+  }
+  state.obstacles = state.obstacles.filter(o => o.x > -120 && o.y < H + 60);
+
+  for (const it of state.items) {
+    it.x -= move; it.phase += dt * 5;
+    it.y = it.baseY + Math.sin(it.phase) * 4;
+    if (!it.taken && overlap(pb, { x: it.x, y: it.y, w: it.spr.w, h: it.spr.h })) {
+      it.taken = true;
+      if (it.kind === 'milk') {
+        state.milk++; state.bonus += 25; player.happy = 0.5; sfx.milk();
+        popText(it.x + 10, it.y, '+25 yum!', '#bfe3ff');
+        for (let i = 0; i < 5; i++) addP({ type: 'heart', x: it.x + 10, y: it.y + 10, vx: rand(-60, 60), vy: rand(-160, -60), g: 120, life: 0.9 });
+        if (state.milk % 10 === 0) say('MILK x' + state.milk + '!!');
+        else if (Math.random() < 0.3) say(pick(['Yummy!', 'Milk!!', 'Slurp~']), 1);
+      } else {
+        state.power = POWER_TIME; player.happy = 1; sfx.power(); say('SUPER NAILONG!', 2);
+        confetti(25);
+      }
+    }
+  }
+  state.items = state.items.filter(i => i.x > -60 && !i.taken);
+
+  if (state.power > 0) {
+    state.power -= dt;
+    if (Math.random() < dt * 30) addP({ type: 'star', x: player.x + rand(0, 60), y: player.bottom - rand(0, 60), vx: -state.speed * 0.4, vy: rand(-40, 40), life: 0.4, size: 4, color: pick(['#ffd700', '#ff8fd0', '#7cdcff', '#ffffff']) });
+  }
+  if (state.score >= state.nextMilestone) {
+    state.nextMilestone += 100; sfx.point(); state.cheer = 1.4;
+    if (state.nextMilestone % 500 === 100) confetti(30);
+  }
+  state.bubbleTimer -= dt;
+  if (state.bubbleTimer <= 0) { say(pick(QUIPS)); state.bubbleTimer = rand(8, 15); }
+}
+function update(dt) {
+  if (state.mode === 'paused') return;
+  state.anim += dt;
+  if (state.mode === 'play') updatePlay(dt);
+  else if (state.mode === 'countdown') {
+    state.cd += dt;
+    const step = Math.floor(state.cd / 0.55);
+    if (step !== state.cdStep) { state.cdStep = step; if (step < 2) sfx.beep(); else if (step === 2) { sfx.bang(); state.mode = 'play'; popText(W / 2, 120, 'GO!', '#ffe066'); for (let i = 0; i < 8; i++) addP({ type: 'cloud', x: 40, y: 200, vx: rand(-40, 60), vy: rand(-60, 0), life: 0.8, size: rand(6, 12), color: '#e8e8e8' }); } }
+    player.happy = 0;
+    if (player.blink > 0) player.blink -= dt; player.blinkT -= dt;
+    if (player.blinkT < 0) { player.blink = 0.12; player.blinkT = rand(2, 5); }
+  } else if (state.mode === 'title') {
+    player.blinkT -= dt; if (player.blink > 0) player.blink -= dt;
+    if (player.blinkT < 0) { player.blink = 0.12; player.blinkT = rand(2, 5); }
+  } else if (state.mode === 'over') state.overT += dt;
+
+  for (const p of state.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.rot += p.vr * dt; p.life -= dt; }
+  state.parts = state.parts.filter(p => p.life > 0);
+  if (state.bubble) { state.bubble.t -= dt; if (state.bubble.t <= 0) state.bubble = null; }
+  if (state.cheer > 0) state.cheer -= dt;
+  state.shake *= Math.pow(0.002, dt); if (state.shake < 0.3) state.shake = 0;
+  const target = Math.floor(state.score / 700) % 2;
+  state.night += (target - state.night) * Math.min(1, dt * 1.2);
+  for (const c of clouds) {
+    c.x -= (state.mode === 'play' ? state.speed * c.f : 12) * dt;
+    if (c.x < -70) { c.x = W + rand(20, 200); c.y = rand(14, 70); }
+  }
+}
+
+// ---------- render ----------
+function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function mix(a, b, t) { const A = hex(a), B = hex(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; }
+function txt(s, x, y, size, color = '#fff', align = 'center', stroke = '#1a1020') {
+  ctx.font = 'bold ' + size + 'px "Courier New", ui-monospace, monospace';
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, size / 4.5); ctx.strokeStyle = stroke; ctx.strokeText(s, x, y);
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+function pixelCircle(cx, cy, r, color, step = 4) {
+  ctx.fillStyle = color;
+  for (let y = -r; y <= r; y += step) for (let x = -r; x <= r; x += step) if (x * x + y * y <= r * r) ctx.fillRect(Math.round(cx + x), Math.round(cy + y), step, step);
+}
+function tiled(img, off, y, factor) {
+  const w = img.width; let x = -((off * factor) % w);
+  if (x > 0) x -= w;
+  for (; x < W; x += w) ctx.drawImage(img, Math.round(x), y);
+}
+function drawBackground() {
+  const n = state.night;
+  const g = ctx.createLinearGradient(0, 0, 0, 175);
+  g.addColorStop(0, mix('#6cc0ff', '#0f1436', n)); g.addColorStop(1, mix('#d4f0ff', '#2b2560', n));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 180);
+  if (n > 0.05) {
+    ctx.globalAlpha = n;
+    for (const s of NIGHT_STARS) { ctx.globalAlpha = n * (0.55 + 0.45 * Math.sin(state.anim * 2 + s.p)); ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.s, s.s); }
+    ctx.globalAlpha = n; pixelCircle(680, 40, 18, '#fff5c8'); pixelCircle(690, 34, 14, mix('#6cc0ff', '#0f1436', n));
+    ctx.globalAlpha = 1;
+  }
+  if (n < 0.95) { ctx.globalAlpha = 1 - n; pixelCircle(680, 42, 22, '#fff0a0'); pixelCircle(680, 42, 16, '#ffe066'); ctx.globalAlpha = 1; }
+  ctx.globalAlpha = 0.9 - n * 0.6;
+  for (const c of clouds) ctx.drawImage(SPR.cloud.c, Math.round(c.x), Math.round(c.y));
+  ctx.globalAlpha = 1;
+  // stadium
+  const jumpY = state.cheer > 0 ? -Math.abs(Math.sin(state.anim * 18)) * 3 : 0;
+  ctx.fillStyle = '#1f2f5c'; ctx.fillRect(0, 100, W, 92);
+  tiled(standsTile, state.groundOff, 104 + jumpY, 0.25);
+  ctx.fillStyle = '#18244a'; ctx.fillRect(0, 96, W, 6);
+  // floodlights
+  ctx.fillStyle = '#5b6b8a'; ctx.fillRect(120, 40, 4, 60); ctx.fillRect(560, 40, 4, 60);
+  ctx.fillStyle = n > 0.3 ? '#fffbd0' : '#e6e6e6'; ctx.fillRect(110, 32, 24, 10); ctx.fillRect(550, 32, 24, 10);
+  tiled(wallTile, state.groundOff, 188, 0.4);
+  tiled(grassTile, state.groundOff, 206, 0.8);
+  ctx.fillStyle = '#57b84a'; ctx.fillRect(0, 230, W, 2);
+  tiled(trackTile, state.groundOff, 232, 1);
+  // distance markers every 20 m
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const step = 800, first = Math.floor((state.groundOff - player.x) / step) + 1;
+  for (let k = first; k < first + 3; k++) {
+    const x = k * step - state.groundOff + player.x;
+    if (x < -30 || x > W + 30 || k <= 0) continue;
+    ctx.fillRect(x - 1, 236, 3, 52); ctx.fillText(k * 20 + 'm', x + 18, 282);
+  }
+  tiled(grassTile, state.groundOff, 292, 1.1);
+  if (n > 0.02) { ctx.fillStyle = 'rgba(15,10,50,' + (n * 0.35) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+function drawSprite(s, x, y) { ctx.drawImage(s.c, Math.round(x), Math.round(y)); }
+function drawPlayer() {
+  const spr = currentSprite();
+  const sq = player.squash;
+  const sx = 1 + sq * 0.12, sy = 1 - sq * 0.12;
+  const bob = state.mode === 'play' && player.onGround && !player.crouch && player.frame ? -PX : 0;
+  const title = state.mode === 'title' ? -Math.abs(Math.sin(state.anim * 3)) * 10 : 0;
+  // shadow
+  const lift = GROUND - player.bottom - title;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  const sw = Math.max(18, 54 - lift * 0.25);
+  ctx.fillRect(Math.round(player.x + 36 - sw / 2), GROUND - 3, Math.round(sw), 5);
+  ctx.save();
+  ctx.translate(Math.round(player.x + spr.w / 2), Math.round(player.bottom + bob + title));
+  ctx.scale(sx, sy);
+  if (state.power > 0 && (state.power > 1.5 || Math.floor(state.anim * 12) % 2)) {
+    const aura = silhouette(spr, ['#ffd700', '#ff8fd0', '#7cdcff'][Math.floor(state.anim * 10) % 3]);
+    for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(aura.c, -spr.w / 2 + dx, -spr.h + dy);
+  }
+  ctx.drawImage(spr.c, -spr.w / 2, -spr.h);
+  ctx.restore();
+  if (state.mode === 'over') {
+    for (let i = 0; i < 3; i++) {
+      const a = state.anim * 4 + i * 2.1;
+      txt('*', player.x + 46 + Math.cos(a) * 22, player.bottom - spr.h - 6 + Math.sin(a) * 6, 16, '#ffd700');
+    }
+  }
+}
+function drawBubble() {
+  const b = state.bubble; if (!b) return;
+  const spr = currentSprite();
+  ctx.font = 'bold 15px "Courier New", monospace';
+  const w = Math.ceil(ctx.measureText(b.text).width) + 18, h = 26;
+  const bx = clamp(player.x + 46, 4, W - w - 4), by = Math.max(4, player.bottom - spr.h - h - 14);
+  ctx.fillStyle = '#1a1020'; ctx.fillRect(bx - 3, by - 3, w + 6, h + 6);
+  ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, w, h);
+  ctx.fillStyle = '#1a1020'; ctx.fillRect(bx + 8, by + h + 3, 9, 3); ctx.fillRect(bx + 8, by + h + 6, 5, 3);
+  ctx.fillStyle = '#fff'; ctx.fillRect(bx + 9, by + h, 7, 3);
+  ctx.fillStyle = '#1a1020'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.text, bx + w / 2, by + h / 2 + 1);
+}
+function drawParts() {
+  for (const p of state.parts) {
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.globalAlpha = a;
+    if (p.type === 'text') txt(p.text, p.x, p.y, 18, p.color);
+    else if (p.type === 'heart') drawSprite(SPR.heart, p.x, p.y);
+    else if (p.type === 'cloud') pixelCircle(p.x, p.y, p.size * (1.6 - a * 0.6), p.color, 3);
+    else if (p.type === 'star') { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - 1, p.size, 2); ctx.fillRect(p.x - 1, p.y - p.size / 2, 2, p.size); }
+    else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function pad5(n) { return String(Math.max(0, n | 0)).padStart(5, '0'); }
+function drawHUD() {
+  txt('HI ' + pad5(Math.max(best, state.score)) + '   ' + pad5(state.score), W - 14, 20, 20, '#fff7e0', 'right');
+  drawSprite(SPR.milkIcon, 12, 8);
+  txt('x' + state.milk, 34, 21, 18, '#bfe3ff', 'left');
+  if (state.power > 0) {
+    ctx.fillStyle = '#1a1020'; ctx.fillRect(84, 12, 124, 16);
+    ctx.fillStyle = ['#ffd700', '#ff8fd0', '#7cdcff'][Math.floor(state.anim * 8) % 3];
+    ctx.fillRect(86, 14, 120 * clamp(state.power / POWER_TIME, 0, 1), 12);
+    txt('SUPER', 146, 20, 12, '#fff');
+  }
+}
+function overlay(alpha = 0.45) { ctx.fillStyle = 'rgba(20,12,40,' + alpha + ')'; ctx.fillRect(0, 0, W, H); }
+function drawScreens() {
+  const m = state.mode;
+  if (m === 'title') {
+    overlay(0.25);
+    const word = 'NAILONG DASH';
+    for (let i = 0; i < word.length; i++) txt(word[i], W / 2 - 165 + i * 30, 78 + (reduceMotion ? 0 : Math.sin(state.anim * 4 + i * 0.5) * 5), 40, '#ffcc2e');
+    txt('Tap ▲ / SPACE / the track to start', W / 2, 135, 20);
+    txt('▼ duck under bees  ·  ▼ mid-air = turbo toot', W / 2, 165, 15, '#ffd6dd');
+    txt('Drink milk 🥛 for +25  ·  grab the star to go SUPER', W / 2, 188, 15, '#bfe3ff');
+    if (best > 0) txt('Best: ' + best, W / 2, 214, 16, '#ffe066');
+  } else if (m === 'countdown') {
+    const words = ['READY...', 'SET...'];
+    const s = Math.floor(state.cd / 0.55);
+    if (s < 2) txt(words[s], W / 2, 110, 44, s ? '#ffe066' : '#fff');
+  } else if (m === 'paused') {
+    overlay(0.5); txt('PAUSED', W / 2, 120, 44, '#ffe066'); txt('Tap ▲ or press P to keep running', W / 2, 170, 18);
+  } else if (m === 'over') {
+    overlay(Math.min(0.45, state.overT));
+    ctx.fillStyle = '#1a1020'; ctx.fillRect(W / 2 - 194, 56, 388, 160);
+    ctx.fillStyle = '#ffcc2e'; ctx.fillRect(W / 2 - 190, 60, 380, 152);
+    ctx.fillStyle = '#fff0bd'; ctx.fillRect(W / 2 - 182, 68, 364, 136);
+    txt('OOF! GAME OVER', W / 2, 92, 32, '#ff5d5d');
+    txt('Score ' + state.score + '   Milk x' + state.milk, W / 2, 130, 20, '#fff');
+    if (state.newBest) txt('★ NEW BEST! ★', W / 2, 158, 22, '#ffd700'); else txt('Best ' + best, W / 2, 158, 18, '#fff');
+    if (state.overT > 0.6) txt('Tap ▲ to run again', W / 2, 188, 18, '#7cdcff');
+  }
+}
+function render() {
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const sx = state.shake ? rand(-state.shake, state.shake) : 0, sy = state.shake ? rand(-state.shake, state.shake) * 0.6 : 0;
+  ctx.translate(Math.round(sx), Math.round(sy));
+  drawBackground();
+  for (const it of state.items) {
+    if (it.kind === 'star') {
+      const s = Math.abs(Math.cos(it.phase * 0.6));
+      ctx.save(); ctx.translate(it.x + it.spr.w / 2, it.y); ctx.scale(Math.max(0.15, s), 1); ctx.drawImage(it.spr.c, -it.spr.w / 2, 0); ctx.restore();
+    } else drawSprite(it.spr, it.x, it.y);
+  }
+  for (const o of state.obstacles) {
+    if (o.dead) { ctx.save(); ctx.translate(o.x + o.spr.w / 2, o.y + o.spr.h / 2); ctx.rotate(o.rot); ctx.drawImage(o.spr.c, -o.spr.w / 2, -o.spr.h / 2); ctx.restore(); }
+    else drawSprite(o.spr, o.x, o.y + (o.bobY || 0));
+  }
+  drawPlayer();
+  drawParts();
+  drawBubble();
+  if (debugBoxes) {
+    ctx.strokeStyle = '#0f0'; ctx.lineWidth = 1;
+    const b = playerBox(); ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = '#f0f'; for (const o of state.obstacles) if (!o.dead) { const r = obsBox(o); ctx.strokeRect(r.x, r.y, r.w, r.h); }
+  }
+  if (state.mode !== 'title') drawHUD();
+  drawScreens();
+  if (state.error) { ctx.setTransform(scale, 0, 0, scale, 0, 0); txt('Oops: ' + state.error, W / 2, H - 14, 13, '#ff8080'); }
+}
+
+// ---------- sizing ----------
+let scale = 1;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  const cssW = r.width || W;
+  cv.style.height = (cssW * H / W) + 'px';
+  const dpr = window.devicePixelRatio || 1;
+  const k = Math.max(1, cssW * dpr / W);
+  const nw = Math.round(W * k), nh = Math.round(H * k);
+  if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; }
+  scale = cv.width / W;
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(resize); ro.observe(document.getElementById('stage')); }
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- self-test (runs once on load; results in the console) ----------
+function selfTest() {
+  const fails = [];
+  const ok = (c, m) => { if (!c) fails.push(m); };
+  ok(crouchSpr.h < standSpr.h, 'crouch sprite must be shorter than standing');
+  const midBottomMax = BEE_Y.mid + BEE_BOB + OBS.bee.hb.y + OBS.bee.hb.h;
+  const midTopMin = BEE_Y.mid - BEE_BOB + OBS.bee.hb.y;
+  ok(midBottomMax < CROUCH_TOP, 'ducking must clear the mid bee');
+  ok(midBottomMax > STAND_TOP + 6, 'standing must hit the mid bee (so ducking matters)');
+  ok(midTopMin > 20, 'mid bee must be on screen');
+  const highBottom = BEE_Y.high + BEE_BOB + OBS.bee.hb.y + OBS.bee.hb.h;
+  ok(highBottom < STAND_TOP, 'standing must pass under the high bee');
+  const lowTop = BEE_Y.low - BEE_BOB + OBS.bee.hb.y;
+  ok(lowTop > CROUCH_TOP - 40 && BEE_Y.low + OBS.bee.hb.y + OBS.bee.hb.h > CROUCH_TOP, 'low bee must require a jump');
+  const peak = JUMP_V * JUMP_V / (2 * GRAVITY);
+  const tallest = Math.max(...['cone', 'cactus', 'hurdle'].map(k => OBS[k].hb.h));
+  ok(peak > tallest + 30, 'jump must clear the tallest obstacle');
+  ok(JUMP_CUT * JUMP_CUT / (2 * GRAVITY) + 0 < peak, 'short hop must be lower than full jump');
+  const air = 2 * JUMP_V / GRAVITY;
+  for (let s = START_SPEED; s <= MAX_SPEED; s += 20) ok(minGap(s) > s * air, 'gap too small to land and re-jump at speed ' + s);
+  // widest cluster (3 objects) must be jumpable at the starting speed
+  const widest = 3 * (SPR.cactus.w + 4);
+  const v = JUMP_V, h = tallest;
+  const tAbove = Math.sqrt(v * v - 2 * GRAVITY * h) * 2 / GRAVITY;
+  for (const k of Object.keys(OBS)) { const b = obsBox({ x: 100, y: 100, hb: OBS[k].hb }); ok([b.x, b.y, b.w, b.h].every(Number.isFinite), 'hitbox for ' + k + ' is not a number'); }
+  ok(tAbove * 520 > widest + HB.stand.w, 'triple cluster must be jumpable once it can appear');
+  for (const [k, s] of Object.entries(SPR)) {
+    const list = Array.isArray(s) ? s : s.c ? [s] : Object.values(s).flat();
+    for (const sp of list) ok(sp && sp.w > 0 && sp.h > 0, 'sprite ' + k + ' is empty');
+  }
+  if (fails.length) console.error('[Nailong Dash self-test] FAILED:', fails);
+  else console.log('[Nailong Dash self-test] all ' + 'checks passed');
+  return fails;
+}
+const testFails = selfTest();
+if (testFails.length) state.error = 'self-test: ' + testFails[0];
+
+// ---------- main loop with error guard ----------
+let last = performance.now();
+function frame(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (!(dt > 0)) dt = 0;
+  dt = Math.min(dt, 0.05);                       // tab switches / hitches can't teleport anything
+  const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+  try {
+    for (let i = 0; i < steps; i++) update(dt / steps);
+    render();
+  } catch (e) {
+    console.error(e);
+    state.error = String(e && e.message || e).slice(0, 60);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// ---------- installable web app ----------
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(e => console.warn("[sw] not registered", e)); });
+}
+let installPrompt = null;
+const installBtn = document.getElementById("installBtn");
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
+installBtn.addEventListener("click", async e => {
+  e.currentTarget.blur();
+  if (!installPrompt) return;
+  pause();
+  try { installPrompt.prompt(); await installPrompt.userChoice; } catch (err) {}
+  installPrompt = null; installBtn.hidden = true;
+});
+window.addEventListener("appinstalled", () => { installBtn.hidden = true; installPrompt = null; });
+window.__nailong = { state, player, selfTest, BEE_Y, STAND_TOP, CROUCH_TOP, startCountdown, pressJump, releaseJump, pressDuck, releaseDuck };
+}
+</script>
+</body>
+</html>
