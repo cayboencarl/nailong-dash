@@ -1,6 +1,6 @@
 // Offline support for Nailong Dash.
 // Bump VERSION whenever you change any file so players get the update.
-const VERSION = 'nailong-dash-v3';
+const VERSION = 'nailong-dash-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
