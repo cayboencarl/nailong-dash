@@ -87,6 +87,10 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff0bd;color:#120c22;padding:10px 16px;border:3px solid #120c22;border-radius:10px;font-weight:bold;z-index:30;max-width:90vw;text-align:center}
 #toast[hidden]{display:none}
 .tool.off{opacity:.45}
+.tagrow{display:flex;gap:6px}
+.tagrow input{flex:1;min-width:0;height:40px;border:3px solid var(--edge);border-radius:9px;padding:0 8px;font:bold 16px "Courier New",ui-monospace,monospace;background:#fff7e0;color:#120c22;-webkit-user-select:text;user-select:text}
+.tagrow input::placeholder{color:#8a7a9a}
+.tagrow button{min-width:52px}
 @media (max-width:440px){.tools{gap:5px}.tool{width:34px;height:34px;font-size:14px}#installBtn{padding:0 7px;font-size:12px}h1 small{display:none}h1{font-size:18px}}
 .btn.hint{animation:hint .7s ease-in-out infinite}
 @keyframes hint{50%{transform:scale(1.08);filter:brightness(1.2)}}
@@ -648,7 +652,7 @@ const state = { mode: 'title', anim: 0, t: 0, speed: 0, dist: 0, bonus: 0, score
   gapLeft: 0, power: 0, night: 0, shake: 0, overT: 0, cd: 0, cdStep: -1, bubble: null, bubbleTimer: 5, milk: 0,
   nextMilestone: 100, cheer: 0, newBest: false, groundOff: 0, prevMode: 'play', error: null,
   bounce: 0, zoom: 0, slip: 0, sneeze: 0, sneezeStep: 0, combo: 0, closeCalls: 0, coach: null,
-  run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, runBonus: 0, banner: null, zone: 0, zoneMod: 'normal', zoneFade: 0, giftMilk: 0, tut: null, modalOpen: false, ach2000: false, dailyT: 0 };
+  run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, runBonus: 0, banner: null, zone: 0, zoneMod: 'normal', zoneFade: 0, giftMilk: 0, tut: null, tagA: 1, modalOpen: false, ach2000: false, dailyT: 0 };
 const player = { x: 80, bottom: GROUND, vy: 0, onGround: true, crouch: false, frameT: 0, frame: 0, coyote: 0,
   buffer: 0, blinkT: 2, blink: 0, happy: 0, tooted: false, squash: 0, recoil: 0, hist: [] };
 const held = { jump: new Set(), duck: new Set() };
@@ -677,6 +681,17 @@ for (const tab of Object.keys(SHOP)) {
   save[key] = (Array.isArray(save[key]) ? save[key] : []).filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i);
   for (const it of SHOP[tab]) if (!it.price && !it.ach && !save[key].includes(it.id)) save[key].push(it.id);
   if (!save[key].includes(save[EQ_KEY[tab]])) save[EQ_KEY[tab]] = SHOP[tab][0].id;
+}
+function cleanTag(v) {
+  const t = String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').trim();
+  let parts;
+  try { parts = Array.from(new Intl.Segmenter().segment(t), x => x.segment); } catch (e) { parts = Array.from(t); }
+  return parts.slice(0, 12).join('').replace(/[\u200d\ufe0f]+$/, '').trim();
+}
+{
+  const old = save.tags && typeof save.tags === 'object' && !Array.isArray(save.tags) ? save.tags : {};
+  save.tags = {};
+  for (const id of save.owned) { const v = cleanTag(old[id]); if (v) save.tags[id] = v; }
 }
 const RAR = { common: '#b9b9c6', rare: '#4aa3ff', epic: '#c07bff', legendary: '#ffcc2e' };
 const activeSkin = () => SKIN_BY[save.skin] || SKINS[0];
@@ -1181,6 +1196,8 @@ function update(dt) {
   if (state.bubble) { state.bubble.t -= dt; if (state.bubble.t <= 0) state.bubble = null; }
   if (state.banner) { state.banner.t -= dt; if (state.banner.t <= 0) state.banner = null; }
   if (state.cheer > 0) state.cheer -= dt;
+  const tagTarget = state.bubble ? 0 : player.onGround || state.mode !== 'play' ? 1 : 0.55;
+  state.tagA += (tagTarget - state.tagA) * Math.min(1, dt * 10);
   state.shake *= Math.pow(0.002, dt); if (state.shake < 0.3) state.shake = 0;
   const target = Math.floor(state.score / 700) % 2;
   state.night += (target - state.night) * Math.min(1, dt * 0.45);
@@ -1282,6 +1299,25 @@ function drawBackground() {
   if (n > 0.02) { ctx.fillStyle = 'rgba(15,10,50,' + (n * 0.35) + ')'; ctx.fillRect(0, H - VH, W, VH); }
 }
 function drawSprite(s, x, y) { ctx.drawImage(s.c, Math.round(x), Math.round(y)); }
+function headExtra(sk, hat, crouch) {
+  let lift = 0;
+  for (const id of sk.acc || []) { const a = ACC_SPR[id]; if (a) lift = Math.max(lift, a.lift[crouch ? 1 : 0]); }
+  return (lift + (hat && HAT_SPR[hat.id] ? HAT_SPR[hat.id].rowsN : 0)) * PX;
+}
+// small, soft label that floats above the head; never rotates or scales with Nailong
+function drawTag(g, text, cx, bottomY, alpha, size) {
+  if (!text || alpha <= 0.02) return;
+  g.save();
+  g.globalAlpha = alpha;
+  g.font = 'bold ' + size + 'px "Courier New", ui-monospace, monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.ceil(g.measureText(text).width) + 10, h = size + 4;
+  const x = Math.round(cx - w / 2), y = Math.round(bottomY - h);
+  g.fillStyle = 'rgba(20,12,40,0.5)';
+  g.fillRect(x + 1, y, w - 2, h); g.fillRect(x, y + 1, w, h - 2);
+  g.fillStyle = '#fff7e0'; g.fillText(text, cx, y + h / 2 + 1);
+  g.restore();
+}
 function drawPlayer() {
   const spr = currentSprite();
   const sk = activeSkin(), hat = activeHat();
@@ -1337,6 +1373,12 @@ function drawPlayer() {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
+  const tag = save.tags[save.skin];
+  if (tag) {
+    const cx = player.x + (layCrouch ? 45 : 40) + jitter;
+    const top = player.bottom + bob + title - spr.h * sy * puff - headExtra(sk, hat, layCrouch) * puff;
+    drawTag(ctx, tag, cx, Math.max(H - VH + 24, top - 6), 0.85 * state.tagA, W < 760 ? 14 : 12);
+  }
   if (state.mode === 'over') {
     for (let i = 0; i < 3; i++) {
       const a = state.anim * 4 + i * 2.1;
@@ -1554,7 +1596,8 @@ function cardHTML(tab, it) {
   }
   const how = it.ach ? '<b style="font-size:13px;color:' + RAR.legendary + '">' + ACH[it.ach].text + '</b>' : '';
   return '<div class="card ' + it.rarity + '" style="--r:' + RAR[it.rarity] + '"><canvas width="150" height="100" data-prev="' + tab + ':' + it.id + '"></canvas>' +
-    '<b>' + it.name + '</b><span class="rar">' + it.rarity.toUpperCase() + '</span>' + how + '<p>' + it.desc + '</p>' + btn + '</div>';
+    '<b>' + it.name + '</b><span class="rar">' + it.rarity.toUpperCase() + '</span>' + how + '<p>' + it.desc + '</p>' + btn +
+    (tab === 'skins' && own ? '<div class="tagrow"><input maxlength="40" placeholder="Name tag (12 max)" autocomplete="off" enterkeyhint="done" aria-label="Name tag for ' + it.name + '" data-tag="' + it.id + '"><button data-act="tag" data-id="' + it.id + '">OK</button></div>' : '') + '</div>';
 }
 function renderModal() {
   cancelAnimationFrame(prevLoop);
@@ -1564,6 +1607,7 @@ function renderModal() {
     mTitle.textContent = 'Shop';
     mTabs.innerHTML = [['skins', 'Skins'], ['hats', 'Hats'], ['themes', 'Themes']].map(([k, l]) => '<button data-tab="' + k + '" class="' + (k === shopTab ? 'on' : '') + '">' + l + '</button>').join('');
     mBody.innerHTML = '<div class="grid">' + SHOP[shopTab].filter(it => !isHidden(shopTab, it)).map(it => cardHTML(shopTab, it)).join('') + '</div>';
+    mBody.querySelectorAll('input[data-tag]').forEach(i => { i.value = save.tags[i.dataset.tag] || ''; });
     prevLoop = requestAnimationFrame(previewLoop);
   } else if (modalKind === 'daily') {
     const d = todayDaily(), done = dailyDone();
@@ -1586,8 +1630,20 @@ function renderModal() {
   }
 }
 mTabs.addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) { shopTab = b.dataset.tab; renderModal(); } });
+function saveTag(id) {
+  const inp = mBody.querySelector('input[data-tag="' + id + '"]');
+  if (!inp || !save.owned.includes(id)) return;
+  const v = cleanTag(inp.value), had = save.tags[id] || '';
+  inp.value = v;
+  if (v === had) return;
+  if (v) save.tags[id] = v; else delete save.tags[id];
+  persist(); toast(v ? 'Name tag set: ' + v : 'Name tag removed');
+}
+mBody.addEventListener('change', e => { const i = e.target.closest('input[data-tag]'); if (i) saveTag(i.dataset.tag); });
+mBody.addEventListener('keydown', e => { const i = e.target.closest('input[data-tag]'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); saveTag(i.dataset.tag); } });
 mBody.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b || modalKind !== 'shop') return;
+  if (b.dataset.act === 'tag') { saveTag(b.dataset.id); return; }
   const it = SHOP[shopTab].find(x => x.id === b.dataset.id); if (!it) return;
   if (b.dataset.act === 'buy') {
     if (ownedList(shopTab).includes(it.id) || !it.price || save.bank < it.price || isHidden(shopTab, it)) return;
@@ -1623,6 +1679,7 @@ function drawPreview(c, t) {
   if (sk.aura) { const au = silhouette(spr, sk.aura); g.globalAlpha = 0.45 + 0.2 * Math.sin(t * 4); for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) g.drawImage(au.c, x + dx, y + dy); g.globalAlpha = 1; }
   if (sk.scarf) { g.fillStyle = '#e83a3a'; for (let i = 0; i < 7; i++) g.fillRect(x + 6 * PX - i * 6, y + 11 * PX + Math.sin(t * 14 - i * 0.8) * i * 0.9, 7, 5); }
   drawSkinLayers(g, spr, sk, hat, false, x, y);
+  drawTag(g, save.tags[sk.id], x + 40, y - headExtra(sk, hat, false) - 6, 0.9, 16);
   if (sk.shimmer) { g.globalAlpha = 0.16 + 0.16 * Math.sin(t * 5); g.drawImage(silhouette(spr, '#fffbd0').c, x, y); g.globalAlpha = 1; }
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -1684,6 +1741,7 @@ function selfTest() {
   for (const h of HATS) ok(h.id === 'none' || !!HAT_SPR[h.id], 'hat sprite missing: ' + h.id);
   for (const th of THEMES) { const t = themeTiles(th); ok(t.stands.width === 480 && t.track.width === 256, 'theme tiles: ' + th.id); }
   const priced = SKINS.filter(k => k.price && !k.event);
+  ok(cleanTag('  a\n\tb<>  ') === 'a b' && Array.from(cleanTag('x'.repeat(30))).length === 12 && cleanTag(null) === '', 'name tag cleaning');
   ok(Object.values(SONGS).every(sg => sg.mel.length === sg.bass.length && sg.mel.length > 0), 'song lengths');
   ok(SPR.gift && SPR.gift.w > 0 && HAT_SPR.santa && ACC_SPR.icing, 'christmas sprites');
   ok(ACH.xmas30 && SKINS.some(k => k.event) && HATS.some(h => h.event), 'christmas items');
@@ -1762,7 +1820,7 @@ installBtn.addEventListener("click", async e => {
 });
 window.addEventListener("appinstalled", () => { installBtn.hidden = true; installPrompt = null; });
 checkAch();
-window.__nailong = { XMAS, tutUpdate, musicState: () => ({ on: musicOn, wanted: musicWanted(), gain: mGain ? mGain.gain.value : null, step: mStep }), updateZone, save, persist, openModal, closeModal, drawSkinLayers, skinSprites, SKINS, HATS, THEMES, applyTheme, setSkin, dailyCheck, todayDaily, addItem, spawnCoach, achoo, state, player, selfTest, BEE_Y, STAND_TOP, CROUCH_TOP, startCountdown, pressJump, releaseJump, pressDuck, releaseDuck };
+window.__nailong = { cleanTag, XMAS, tutUpdate, musicState: () => ({ on: musicOn, wanted: musicWanted(), gain: mGain ? mGain.gain.value : null, step: mStep }), updateZone, save, persist, openModal, closeModal, drawSkinLayers, skinSprites, SKINS, HATS, THEMES, applyTheme, setSkin, dailyCheck, todayDaily, addItem, spawnCoach, achoo, state, player, selfTest, BEE_Y, STAND_TOP, CROUCH_TOP, startCountdown, pressJump, releaseJump, pressDuck, releaseDuck };
 }
 </script>
 </body>
