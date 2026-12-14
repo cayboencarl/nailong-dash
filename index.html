@@ -24,14 +24,14 @@ header{grid-area:head;display:flex;align-items:center;justify-content:space-betw
 h1{font-size:clamp(18px,3.2vw,28px);line-height:1.05;color:var(--y);text-shadow:3px 3px 0 var(--edge);letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 h1 small{font-size:.55em;color:var(--ink);opacity:.8;margin-left:6px}
 .tools{display:flex;gap:8px;flex:none}
-.tool{width:40px;height:40px;border:3px solid var(--edge);background:#3b2f63;color:var(--ink);font:bold 16px/1 inherit;border-radius:8px;cursor:pointer;box-shadow:0 3px 0 var(--edge)}
+.tool{width:40px;height:40px;border:3px solid var(--edge);background:#3b2f63;color:var(--ink);font:bold 16px/1 "Courier New",ui-monospace,monospace;border-radius:8px;cursor:pointer;box-shadow:0 3px 0 var(--edge)}
 #installBtn{width:auto;padding:0 12px;font-size:14px;background:#ffcc2e;color:#120c22}
 #installBtn[hidden]{display:none}
 .tool:focus-visible,.btn:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #stage{grid-area:stage;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
 canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;border:4px solid var(--edge);border-radius:10px;box-shadow:0 5px 0 var(--edge);touch-action:none;background:#7cc8ff;cursor:pointer}
 .controls{display:contents}
-.btn{width:min(100%,170px);height:clamp(48px,8vh,60px);border:3px solid var(--edge);border-radius:12px;background:var(--y);color:var(--edge);font:bold 24px/1 inherit;cursor:pointer;box-shadow:0 5px 0 var(--yd),0 5px 0 3px var(--edge);touch-action:none;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .05s;margin-bottom:5px}
+.btn{width:min(100%,170px);height:clamp(48px,8vh,60px);border:3px solid var(--edge);border-radius:12px;background:var(--y);color:var(--edge);font:bold 24px/1 "Courier New",ui-monospace,monospace;cursor:pointer;box-shadow:0 5px 0 var(--yd),0 5px 0 3px var(--edge);touch-action:none;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .05s;margin-bottom:5px}
 .btn span{font-size:14px}
 #up{grid-area:up;justify-self:end}
 #down{grid-area:down;justify-self:start}
@@ -86,7 +86,11 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
 #shareText{width:100%;min-height:90px;font:16px "Courier New",monospace;padding:8px;border-radius:8px;border:3px solid var(--edge)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff0bd;color:#120c22;padding:10px 16px;border:3px solid #120c22;border-radius:10px;font-weight:bold;z-index:30;max-width:90vw;text-align:center}
 #toast[hidden]{display:none}
-@media (prefers-reduced-motion:reduce){.btn{transition:none}.card.legendary{animation:none}}
+.tool.off{opacity:.45}
+@media (max-width:440px){.tools{gap:5px}.tool{width:34px;height:34px;font-size:14px}#installBtn{padding:0 7px;font-size:12px}h1 small{display:none}h1{font-size:18px}}
+.btn.hint{animation:hint .7s ease-in-out infinite}
+@keyframes hint{50%{transform:scale(1.08);filter:brightness(1.2)}}
+@media (prefers-reduced-motion:reduce){.btn.hint{animation:none;outline:4px solid #fff}.btn{transition:none}.card.legendary{animation:none}}
 </style>
 </head>
 <body>
@@ -96,6 +100,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
       <div class="tools">
         <button class="tool" id="installBtn" hidden>Install</button>
         <button class="tool" id="pauseBtn" aria-label="Pause">II</button>
+        <button class="tool" id="musicBtn" aria-label="Turn music off">♫</button>
         <button class="tool" id="muteBtn" aria-label="Mute sound">♪</button>
     </div>
   </header>
@@ -143,6 +148,9 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Christmas event: 1 Dec - 6 Jan (add ?event=xmas or ?event=off to the address to force it)
+const EVENT_PARAM = (() => { try { return new URLSearchParams(location.search).get('event'); } catch (e) { return null; } })();
+const XMAS = EVENT_PARAM === 'xmas' || (EVENT_PARAM !== 'off' && (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); })());
 
 // ---------- sprite builder ----------
 const warned = new Set();
@@ -294,6 +302,10 @@ const HATS = [
   { id: 'flower', name: 'Flower', rarity: 'rare', price: 60, desc: 'A cute pink flower. Works with any skin.' },
   { id: 'crown', name: 'Crown', rarity: 'legendary', ach: 'coach3', desc: 'For the one who beat the coach.' },
 ];
+SKINS.push({ id: 'ginger', name: 'Gingerbread Nailong', rarity: 'epic', price: 150, event: 'xmas', desc: 'CHRISTMAS ONLY! An iced cookie dino with a candy-cane sparkle trail. Yours forever once bought.',
+  pal: { O: '#4a240c', Y: '#c47a3a', C: '#e8a868', A: '#a8622c', P: '#ff6b6b', B: '#4a240c', M: '#7a2010' }, acc: ['icing'], trail: 'xmas', trailColor: '#ff4d4d', toot: '#ffffff', tootText: 'jingle!', milkText: 'cookies & milk!' });
+HATS.push({ id: 'santa', name: 'Santa Hat', rarity: 'legendary', ach: 'xmas30', event: 'xmas', desc: 'Christmas event reward. Fits every skin and stays yours forever.' });
+const isHidden = (tab, it) => it.event && !XMAS && !ownedList(tab).includes(it.id);
 const SKIN_BY = Object.fromEntries(SKINS.map(k => [k.id, k]));
 const skinCache = {};
 function skinSprites(id) {
@@ -301,7 +313,7 @@ function skinSprites(id) {
   return skinCache[id];
 }
 // accessories: [x, y, rows] in sprite cells for the standing and crouching sprites
-const ACC_PAL = { N: '#1c1c24', R: '#e83a3a', W: '#ffffff', w: '#d8dde8', b: '#ece6d6' };
+const ACC_PAL = { N: '#1c1c24', R: '#e83a3a', W: '#ffffff', w: '#d8dde8', b: '#ece6d6', G: '#3fae4a' };
 const ACC = {
   headband: { stand: [3, 3, ['RRRRRRRRRRRRRRRRR', '.RR..............']], crouch: [7, 1, ['.RRRRRRRRRRRR', 'RR...........']] },
   bib:      { stand: [8, 12, ['WWWWWWWWW', 'WRRRWRRRW', 'WRWRWWWRW', 'WRWRWWRWW', 'WRRRWWRWW', 'WWWWWWWWW']], crouch: [8, 7, ['WWWWW', 'WRWRR']] },
@@ -312,6 +324,7 @@ const ACC = {
   hood:     { stand: [3, 0, ['.......NNNNNN.....', '.....NNNNNNNNNN...', '....NNNNNNNNNNNN..', '...NNNNNNNNNNNNNN.', 'RRRRRRRRRRRRRRRRRR', '.RR...............']],
               crouch: [8, 0, ['....NNNNNN', 'RRNNNNNNNNNN']] },
   mask:     { stand: [6, 9, ['NNNNNNNNNNNNNNN', 'NNNNNNNNNNNNNNN', 'NNNNNNNNNNNNNN']], crouch: [13, 6, ['NNNNNNNNNNN', '..NNNNNNNNN']] },
+  icing:    { stand: [8, 12, ['.W.W.W.W.', 'W.W.W.W.W', '.........', '....R....', '.........', '....G....']], crouch: [7, 7, ['.W.W.W.W.', 'W.W.W.W.W']] },
   ribs:     { stand: [9, 12, ['..bbb..', 'bbbbbbb', '.......', 'bbbbbbb', '.......', '.bbbbb.']], crouch: [7, 7, ['b.b.b.b.b', '.........', '.b.b.b.b.']] },
 };
 const ACC_SPR = {};
@@ -320,7 +333,8 @@ for (const [id, a] of Object.entries(ACC)) {
   ACC_SPR[id] = { stand: mk(a.stand), crouch: mk(a.crouch), lift: a.lift || [0, 0] };
 }
 const HAT_DEF = { party: ['..Y..', '..P..', '.PBP.', '.PPP.', 'PBPBP'], flower: ['.P.P.', 'PPYPP', '.PPP.', '..G..'], crown: ['Y..Y..Y', 'YY.Y.YY', 'YYYYYYY', 'YRYBYRY'] };
-const HAT_PAL = { Y: '#ffd700', P: '#ff5d8f', B: '#4aa3ff', G: '#3fae4a', R: '#e83a3a' };
+const HAT_PAL = { Y: '#ffd700', P: '#ff5d8f', B: '#4aa3ff', G: '#3fae4a', R: '#e83a3a', W: '#ffffff' };
+HAT_DEF.santa = ['.....WW', '...RRRW', '..RRRR.', '.RRRRR.', 'WWWWWWW'];
 const HAT_SPR = {};
 for (const [id, rows] of Object.entries(HAT_DEF)) HAT_SPR[id] = { spr: makeSprite(rows, HAT_PAL, { outline: '#2a1a10' }), cols: Math.max(...rows.map(r => r.length)), rowsN: rows.length };
 // draws Nailong's body sprite plus the skin's outfit and hat, with the sprite's top-left at (ox, oy)
@@ -382,6 +396,7 @@ SPR.shake = makeSprite([
 SPR.pepper = makeSprite([
   '..sss..', '.sKsKs.', '.sssss.', '.ggggg.', '.gKgKg.', '.ggggg.', '.gKggg.', '.ggKgg.', '.ggggg.', '.ggggg.',
 ], { s:'#b8bcc8', K:'#222222', g:'#e8f4ff' }, { outline: '#4a4f60' });
+SPR.gift = makeSprite(['..R.R..', '...R...', 'GGGRGGG', 'GGGRGGG', 'RRRRRRR', 'GGGRGGG', 'GGGRGGG'], { G: '#3fae4a', R: '#e83a3a' }, { outline: '#2a1a10' });
 SPR.banana = makeSprite([
   '..Y...Y...', '..YY.YY...', '...YYYY...', '.YYYWWYYY.', 'YkkYWWYkkY',
 ], { Y:'#ffe14a', k:'#8a6a10', W:'#fff7c0' }, { outline: '#2a1a10' });
@@ -575,6 +590,57 @@ const sfx = {
   pant()  { noise(0.15, 0.08, 500); noise(0.15, 0.08, 500, 0.3); noise(0.15, 0.08, 500, 0.6); },
 };
 
+// ---------- music (original chiptune, made in code) ----------
+let musicOn = true;
+try { musicOn = localStorage.getItem('nailong-music') !== '0'; } catch (e) {}
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+const SONGS = {
+  run: { lead: 'square', mel: [72, 0, 76, 79, 76, 0, 72, 74, 76, 76, 74, 72, 74, 0, 67, 0, 72, 0, 76, 79, 81, 79, 76, 79, 77, 76, 74, 72, 72, 0, 0, 0],
+         bass: [48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 55, 0, 50, 0, 48, 0, 55, 0, 57, 0, 52, 0, 53, 0, 55, 0, 48, 0, 48, 0] },
+  xmas: { lead: 'triangle', bells: true, mel: [79, 79, 0, 76, 79, 81, 79, 76, 74, 0, 76, 79, 81, 0, 0, 0, 83, 83, 0, 81, 79, 76, 74, 76, 79, 0, 74, 76, 79, 0, 0, 0],
+         bass: [43, 0, 50, 0, 43, 0, 50, 0, 48, 0, 55, 0, 50, 0, 45, 0, 52, 0, 47, 0, 48, 0, 50, 0, 43, 0, 50, 0, 43, 0, 0, 0] },
+};
+const ZONE_KEY = [0, 2, 5, 7];
+let mGain = null, mNext = 0, mStep = 0, noiseBuf = null;
+function musicWanted() { return musicOn && !muted && state.mode === 'play' && !state.modalOpen; }
+function mNote(f, t0, dur, type, vol) {
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(mGain); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function mHit(t0, vol, freq, dur) {
+  try {
+    if (!noiseBuf) { const n = Math.floor(actx.sampleRate * 0.2); noiseBuf = actx.createBuffer(1, n, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+    const src = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain();
+    src.buffer = noiseBuf; fl.type = 'highpass'; fl.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(fl); fl.connect(g); g.connect(mGain); src.start(t0); src.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function musicTick() {
+  if (!actx) return;
+  if (!mGain) { try { mGain = actx.createGain(); mGain.gain.value = 0; mGain.connect(actx.destination); } catch (e) { return; } }
+  const now = actx.currentTime, want = musicWanted();
+  mGain.gain.setTargetAtTime(want ? 0.9 : 0, now, 0.06);
+  if (!want) { mNext = 0; return; }
+  const song = XMAS ? SONGS.xmas : SONGS.run;
+  const key = ZONE_KEY[(state.zone || 0) % ZONE_KEY.length];
+  const sp = clamp((state.speed - START_SPEED) / (MAX_SPEED - START_SPEED), 0, 1);
+  const step = 0.19 - 0.06 * sp;                  // seconds per 8th note: speeds up with Nailong
+  if (mNext < now) mNext = now + 0.05;
+  while (mNext < now + 0.25) {
+    const i = mStep % song.mel.length, m = song.mel[i], b = song.bass[i];
+    if (m) mNote(midi(m + key), mNext, step * 0.9, song.lead, 0.03);
+    if (b) mNote(midi(b + key), mNext, step * 0.95, 'triangle', 0.08);
+    if (i % 4 === 0) mNote(110, mNext, 0.1, 'sine', 0.12);               // kick
+    if (i % 2 === 1) mHit(mNext, song.bells ? 0.05 : 0.025, song.bells ? 6000 : 7000, song.bells ? 0.12 : 0.04);
+    mNext += step; mStep++;
+  }
+}
+
 // ---------- state ----------
 let best = 0;
 try { best = Math.max(0, parseInt(localStorage.getItem('nailong-best') || '0', 10) || 0); } catch (e) {}
@@ -582,7 +648,7 @@ const state = { mode: 'title', anim: 0, t: 0, speed: 0, dist: 0, bonus: 0, score
   gapLeft: 0, power: 0, night: 0, shake: 0, overT: 0, cd: 0, cdStep: -1, bubble: null, bubbleTimer: 5, milk: 0,
   nextMilestone: 100, cheer: 0, newBest: false, groundOff: 0, prevMode: 'play', error: null,
   bounce: 0, zoom: 0, slip: 0, sneeze: 0, sneezeStep: 0, combo: 0, closeCalls: 0, coach: null,
-  run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, runBonus: 0, banner: null, modalOpen: false, ach2000: false, dailyT: 0 };
+  run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, runBonus: 0, banner: null, zone: 0, zoneMod: 'normal', zoneFade: 0, giftMilk: 0, tut: null, modalOpen: false, ach2000: false, dailyT: 0 };
 const player = { x: 80, bottom: GROUND, vy: 0, onGround: true, crouch: false, frameT: 0, frame: 0, coyote: 0,
   buffer: 0, blinkT: 2, blink: 0, happy: 0, tooted: false, squash: 0, recoil: 0, hist: [] };
 const held = { jump: new Set(), duck: new Set() };
@@ -604,7 +670,7 @@ const ownedList = tab => save[OWN_KEY[tab]];
 // repair anything missing or unknown so an old or hand-edited save can never break the game
 save.bank = Math.max(0, Math.floor(Number(save.bank) || 0));
 if (!save.daily || typeof save.daily !== 'object') save.daily = {};
-save.stats = Object.assign({ runs: 0, dist: 0, milk: 0, slips: 0, dodges: 0, coachLost: 0, squished: 0, sneezed: 0, bestRun: 0 }, typeof save.stats === 'object' && save.stats ? save.stats : {});
+save.stats = Object.assign({ runs: 0, dist: 0, milk: 0, slips: 0, dodges: 0, coachLost: 0, squished: 0, sneezed: 0, bestRun: 0, bestZone: 0, gifts: 0, xmasMilk: 0 }, typeof save.stats === 'object' && save.stats ? save.stats : {});
 for (const k in save.stats) save.stats[k] = Math.max(0, Math.floor(Number(save.stats[k]) || 0));
 for (const tab of Object.keys(SHOP)) {
   const key = OWN_KEY[tab], ids = SHOP[tab].map(i => i.id);
@@ -620,6 +686,7 @@ const ACH = {
   score2000: { text: 'Score 2000 in one run', goal: 2000, progress: () => Math.max(best, save.stats.bestRun) },
   slips10: { text: 'Slip on 10 banana peels', goal: 10, progress: () => save.stats.slips },
   coach3: { text: 'Make the coach give up 3 times', goal: 3, progress: () => save.stats.coachLost },
+  xmas30: { text: 'Drink 30 milk during Christmas', goal: 30, progress: () => save.stats.xmasMilk },
 };
 function banner(text, sub) { state.banner = { text, sub: sub || '', t: 3 }; }
 function checkAch(liveScore = 0) {
@@ -650,9 +717,10 @@ function dailyCheck() {
   const d = todayDaily();
   if (dailyValue(d.key) >= d.goal) { save.daily.done = true; save.bank += d.reward; persist(); banner('DAILY DONE!', '+' + d.reward + ' milk'); sfx.buy(); }
 }
+if (typeof save.tut !== 'boolean') save.tut = save.stats.runs > 0 || best > 0;   // old players skip the tutorial
 function nextGoal() {
   const items = [];
-  for (const tab of Object.keys(SHOP)) for (const it of SHOP[tab]) if (it.price && !ownedList(tab).includes(it.id)) items.push(it);
+  for (const tab of Object.keys(SHOP)) for (const it of SHOP[tab]) if (it.price && !ownedList(tab).includes(it.id) && !isHidden(tab, it)) items.push(it);
   items.sort((a, b) => a.price - b.price);
   return items[0] || null;
 }
@@ -661,12 +729,28 @@ const QUIPS = ['Nailong!', 'Weee~', 'Milk pls!', 'Am I fast?', 'Zoom zoom', 'Heh
 const OOFS = ['Oof!', 'My belly...', 'Not again!', 'Ouchie', 'I saw stars', 'Wah!'];
 function say(text, t = 1.6) { state.bubble = { text, t }; }
 
+const ZONE_LEN = 1000;
+const ZONE_MODS = [{ id: 'normal', name: 'Warm-up' }, { id: 'bees', name: 'BEE PARTY!' }, { id: 'banana', name: 'BANANA ALLEY!' }, { id: 'milk', name: 'MILK RUSH!' }];
+function zoneWorlds() { return [save.theme].concat(THEMES.map(t => t.id).filter(id => id !== save.theme && save.themes.includes(id))); }
+function updateZone() {
+  const z = Math.floor(state.score / ZONE_LEN);
+  if (z <= state.zone) return;
+  state.zone = z;
+  const worlds = zoneWorlds(), mod = ZONE_MODS[1 + (z - 1) % (ZONE_MODS.length - 1)];
+  state.zoneMod = mod.id; applyTheme(worlds[z % worlds.length]);
+  state.zoneFade = 0.7; sfx.best(); confetti(30); state.cheer = 2;
+  banner('ZONE ' + (z + 1) + ' · ' + TH.name.toUpperCase(), mod.name);
+  say(pick(['New zone!', 'Ooh, pretty!', 'Where am I?', 'Keep going!']), 1.4);
+  if (z > save.stats.bestZone) save.stats.bestZone = z;
+}
 function resetRun() {
+  applyTheme(save.theme);
   Object.assign(state, { t: 0, speed: START_SPEED, dist: 0, bonus: 0, score: 0, obstacles: [], items: [], parts: [],
     gapLeft: W * 0.55, power: 0, shake: 0, milk: 0, nextMilestone: 100, newBest: false, bubble: null,
     bubbleTimer: rand(4, 7), cheer: 0, groundOff: 0,
     bounce: 0, zoom: 0, slip: 0, sneeze: 0, sneezeStep: 0, combo: 0, closeCalls: 0, coach: null,
-    run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, ach2000: false, dailyT: 0 });
+    run: { dodges: 0, squished: 0, coachLost: 0, sneezed: 0, maxCombo: 0 }, ach2000: false, dailyT: 0,
+    zone: 0, zoneMod: 'normal', zoneFade: 0, giftMilk: 0, tut: save.tut ? null : { sent: 0, passed: 0, prompt: null } });
   Object.assign(player, { bottom: GROUND, vy: 0, onGround: true, crouch: false, frameT: 0, frame: 0, coyote: 0,
     buffer: 0, happy: 0, tooted: false, squash: 0, recoil: 0, x: BASE_X, hist: [] });
 }
@@ -689,11 +773,23 @@ function spawn() {
   const baseX = W + 20 + state.gapLeft;
   let totalW = 0;
   const r = Math.random();
-  if (s > 120 && r > 0.89) {
+  const zm = state.zoneMod;
+  const T = state.tut;
+  if (T && T.sent < 3) {                       // first-run tutorial: cone, cone, then a bee to duck under
+    const duck = T.sent === 2;
+    if (duck) state.obstacles.push({ kind: 'bee', x: baseX, y: BEE_Y.mid, bobY: 0, spr: SPR.bee[0], hb: OBS.bee.hb, phase: 0, extra: 0, lvl: 'mid', tut: 'duck' });
+    else state.obstacles.push({ kind: 'cone', x: baseX, y: GROUND - OBS.cone.spr.h + 3, bobY: 0, spr: OBS.cone.spr, hb: OBS.cone.hb, tut: 'jump' });
+    T.sent++;
+    const w = duck ? SPR.bee[0].w : OBS.cone.spr.w;
+    state.gapLeft += w + minGap(speed) + speed * 0.9;
+    if (T.sent === 3) addItem('milk', baseX + w + minGap(speed));
+    return;
+  }
+  if (s > 120 && r > (zm === 'banana' ? 0.72 : 0.89)) {
     // banana peel: not deadly, but you slip if you run over it
     state.obstacles.push({ kind: 'banana', x: baseX, y: GROUND - SPR.banana.h + 2, bobY: 0, spr: SPR.banana, hb: OBS.banana.hb });
     totalW = SPR.banana.w;
-  } else if (s > 180 && r < 0.27) {
+  } else if (s > 180 && r < (zm === 'bees' ? 0.5 : 0.27)) {
     let lvl = Math.random();
     const kind = s > 400 ? (lvl < 0.35 ? 'low' : lvl < 0.8 ? 'mid' : 'high') : (lvl < 0.45 ? 'low' : 'mid');
     const extra = s > 500 ? rand(0, 60) : 0;
@@ -720,7 +816,8 @@ function spawn() {
   if (s > 250 && !invuln() && state.sneeze <= 0 && r2 < 0.045) addItem('shake', ix);
   else if (s > 200 && state.sneeze <= 0 && r2 < 0.095) addItem('pepper', ix);
   else if (s > 300 && state.power <= 0 && r2 < 0.15) addItem('star', ix);
-  else if (r2 < 0.5) addItem('milk', ix);
+  else if (r2 < (zm === 'milk' ? 0.85 : 0.5)) addItem('milk', ix);
+  else if (XMAS && r2 < (zm === 'milk' ? 0.92 : 0.57)) addItem('gift', ix);
 }
 function addItem(kind, x) {
   const spr = SPR[kind];
@@ -775,6 +872,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'Enter') { if (state.mode === 'title' || (state.mode === 'over' && state.overT > 0.6)) { audio(); startCountdown(); } else if (state.mode === 'paused') resume(); }
   else if (k === 'KeyP' || k === 'Escape') togglePause();
   else if (k === 'KeyM') setMute(!muted);
+  else if (k === 'KeyN') setMusic(!musicOn);
   else if (k === 'KeyH') debugBoxes = !debugBoxes;
 });
 window.addEventListener('keyup', e => {
@@ -804,6 +902,13 @@ document.getElementById('muteBtn').addEventListener('click', e => { audio(); set
 window.addEventListener('blur', () => { pause(); clearHeld(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); clearHeld(); persist(); } });
 setMute(muted);
+const musicBtn = document.getElementById('musicBtn');
+function setMusic(on) {
+  musicOn = on; musicBtn.classList.toggle('off', !on); musicBtn.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on');
+  try { localStorage.setItem('nailong-music', on ? '1' : '0'); } catch (e) {}
+}
+musicBtn.addEventListener('click', e => { audio(); setMusic(!musicOn); e.currentTarget.blur(); });
+setMusic(musicOn);
 
 // ---------- update ----------
 let debugBoxes = false;
@@ -866,6 +971,7 @@ function emitTrail(dt) {
     case 'gold': if (Math.random() < dt * 26) addP({ type: 'star', x: x + rand(-10, 20), y: y - rand(-10, 40), vx: -rand(60, 160), vy: rand(-40, 20), g: 80, life: rand(0.4, 0.9), size: rand(3, 7), color: pick(['#ffd700', '#fff3a0', '#ffb800']) }); break;
     case 'bones': if (player.onGround && Math.random() < dt * 3) addP({ type: 'bone', x, y: GROUND - 6, vx: -state.speed * 0.3, vy: -rand(60, 140), g: 700, life: 0.7, vr: rand(-10, 10) }); break;
     case 'none': break;
+    case 'xmas': if (Math.random() < dt * 24) addP({ type: 'star', x: x + rand(-10, 15), y: y - rand(-5, 40), vx: -rand(60, 150), vy: rand(-30, 30), life: rand(0.4, 0.8), size: rand(4, 7), color: pick(['#ff4d4d', '#ffffff', '#3fae4a']) }); break;
     default: if (player.onGround && !player.crouch && Math.random() < dt * 8) dust(player.x + 22, GROUND, 1);
   }
 }
@@ -952,6 +1058,8 @@ function updatePlay(dt) {
   state.score = Math.floor(state.dist / 40) + state.bonus;
   if (!state.ach2000 && state.score >= 2000) { state.ach2000 = true; checkAch(state.score); }
   state.dailyT -= dt; if (state.dailyT <= 0) { state.dailyT = 0.25; dailyCheck(); }
+  updateZone();
+  if (state.zoneFade > 0) state.zoneFade -= dt;
   updatePlayer(dt);
 
   state.gapLeft -= move;
@@ -994,6 +1102,7 @@ function updatePlay(dt) {
     if (overlap(pb, ob)) {
       if (state.bounce > 0) squish(o);
       else if (invuln()) { fling(o, '+10 BONK', 10); sfx.smash(); state.shake = reduceMotion ? 0 : 5; }
+      else if (o.tut) { fling(o, 'oops! try again', 0); sfx.smash(); }
       else { die(); return; }
     }
   }
@@ -1007,6 +1116,7 @@ function updatePlay(dt) {
       if (it.kind === 'milk') {
         state.milk++; state.combo++; save.bank++; save.stats.milk++;
         state.run.maxCombo = Math.max(state.run.maxCombo, state.combo);
+        if (XMAS) { save.stats.xmasMilk++; if (save.stats.xmasMilk === ACH.xmas30.goal) checkAch(); }
         const msk = activeSkin();
         if (msk.trail === 'gold') { sfx.coin(); for (let i = 0; i < 6; i++) addP({ type: 'coin', x: it.x + 10, y: it.y + 10, vx: rand(-120, 120), vy: rand(-260, -120), g: 600, life: 0.9 }); }
         if (msk.trail === 'steam') for (let i = 0; i < 4; i++) addP({ type: 'cloud', x: it.x + 10, y: it.y, vx: rand(-40, 40), vy: rand(-90, -40), life: 0.7, size: rand(4, 7), color: '#ffffff' });
@@ -1022,6 +1132,11 @@ function updatePlay(dt) {
         for (let i = 0; i < 5; i++) addP({ type: 'heart', x: it.x + 10, y: it.y + 10, vx: rand(-60, 60), vy: rand(-160, -60), g: 120, life: 0.9 });
         if (state.milk % 10 === 0) say('MILK x' + state.milk + '!!');
         else if (Math.random() < 0.3) say(pick(['Yummy!', 'Milk!!', 'Slurp~']), 1);
+      } else if (it.kind === 'gift') {
+        const n = 5 + Math.floor(Math.random() * 11);
+        save.bank += n; state.giftMilk += n; save.stats.gifts++; state.bonus += 50; player.happy = 0.8;
+        sfx.buy(); confetti(15); popText(it.x + 10, it.y, 'GIFT! +' + n + ' milk', '#ffe066');
+        say(pick(['A present!', 'For me?!', 'Ho ho ho!', 'Merry Nailong!']), 1.2);
       } else if (it.kind === 'shake') {
         state.bounce = BOUNCE_TIME; state.zoom = 0; player.happy = 1; sfx.slurp(); say('BELLY BOUNCE!', 1.8);
       } else if (it.kind === 'pepper') {
@@ -1068,7 +1183,7 @@ function update(dt) {
   if (state.cheer > 0) state.cheer -= dt;
   state.shake *= Math.pow(0.002, dt); if (state.shake < 0.3) state.shake = 0;
   const target = Math.floor(state.score / 700) % 2;
-  state.night += (target - state.night) * Math.min(1, dt * 1.2);
+  state.night += (target - state.night) * Math.min(1, dt * 0.45);
   for (const c of clouds) {
     c.x -= (state.mode === 'play' ? state.speed * c.f : 12) * dt;
     if (c.x < -70) { c.x = W + rand(20, 200); c.y = rand(H - VH + 14, 70); }
@@ -1099,6 +1214,12 @@ function drawBackground() {
   const g = ctx.createLinearGradient(0, 0, 0, 175);
   g.addColorStop(0, top); g.addColorStop(1, bot);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 180);
+  const dusk = Math.sin(Math.PI * clamp(n, 0, 1));      // sunset glow between day and night
+  if (dusk > 0.05) {
+    const sg = ctx.createLinearGradient(0, H - VH, 0, 180);
+    sg.addColorStop(0, 'rgba(255,110,120,0)'); sg.addColorStop(0.6, 'rgba(255,120,100,' + (dusk * 0.35) + ')'); sg.addColorStop(1, 'rgba(255,170,80,' + (dusk * 0.6) + ')');
+    ctx.fillStyle = sg; ctx.fillRect(0, H - VH, W, 180 - (H - VH));
+  }
   if (VH > H) { ctx.fillStyle = top; ctx.fillRect(0, H - VH, W, VH - H + 1); }
   if (n > 0.05) {
     for (const s of NIGHT_STARS) { ctx.globalAlpha = n * (0.55 + 0.45 * Math.sin(state.anim * 2 + s.p)); ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.s, s.s); }
@@ -1127,6 +1248,15 @@ function drawBackground() {
     for (const x of [l1, l2]) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, 50, 4, 50); pixelCircle(x + 2, 40, 16, '#ff5d8f'); pixelCircle(x + 2, 40, 10, '#ffffff'); pixelCircle(x + 2, 40, 5, '#7cdcff'); }
   }
   tiled(wallTile, state.groundOff, 188, 0.4);
+  if (XMAS) {                                               // fairy lights on the wall
+    const o = (state.groundOff * 0.4) % 24;
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 186, W, 1);
+    for (let x = -o, k = Math.floor(state.groundOff * 0.4 / 24); x < W; x += 24, k++) {
+      ctx.globalAlpha = (Math.floor(state.anim * 3) + k) % 2 ? 1 : 0.4;
+      ctx.fillStyle = ['#ff4d4d', '#ffd23a', '#4aa3ff', '#7cdc6c'][((k % 4) + 4) % 4]; ctx.fillRect(Math.round(x) + 10, 187, 4, 5);
+    }
+    ctx.globalAlpha = 1;
+  }
   tiled(grassTile, state.groundOff, 206, 0.8);
   ctx.fillStyle = TH.grass[0]; ctx.fillRect(0, 230, W, 2);
   tiled(trackTile, state.groundOff, 232, 1);
@@ -1139,12 +1269,13 @@ function drawBackground() {
     ctx.fillRect(x - 1, 236, 3, 52); ctx.fillText(k * 20 + 'm', x + 18, 282);
   }
   tiled(grassTile, state.groundOff, 292, 1.1);
-  if (TH.weather) {
+  const weather = TH.weather || (XMAS ? 'snow' : null);
+  if (weather) {
     for (let i = 0; i < 46; i++) {
       const spd = 40 + (i % 5) * 14;
       const x = ((i * 137.5 - state.anim * 25 - state.groundOff * 0.3) % (W + 20) + W + 20) % (W + 20) - 10;
       const y = (i * 71.3 + state.anim * spd) % (VH + 10) + (H - VH) - 10;
-      if (TH.weather === 'snow') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 3, 3); }
+      if (weather === 'snow') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 3, 3); }
       else { ctx.fillStyle = SHIRT[i % SHIRT.length]; ctx.fillRect(x, y, 2, 5); }
     }
   }
@@ -1264,6 +1395,7 @@ function drawHUD() {
     txt(fx[0], 146, 20, 12, '#fff');
   }
   if (state.combo > 1) txt('combo x' + state.combo, 12, 44, 13, '#ffd6f0', 'left');
+  if (state.zone > 0) txt('ZONE ' + (state.zone + 1), W - 14, 44, 13, '#ffd6f0', 'right');
   const c = state.coach;
   if (c && c.mode === 'chase' && state.mode === 'play') txt('Coach is chasing! Drink ' + (3 - c.milk) + ' milk to lose him', W / 2, 46, 13, '#ffb3b3');
 }
@@ -1279,10 +1411,12 @@ function drawScreensInner() {
     overlay(0.25);
     const word = 'NAILONG DASH';
     for (let i = 0; i < word.length; i++) txt(word[i], W / 2 - 165 + i * 30, 78 + (reduceMotion ? 0 : Math.sin(state.anim * 4 + i * 0.5) * 5), 40, '#ffcc2e');
-    txt('Tap ▲ / SPACE / the track to start', W / 2, 135, 20);
-    txt('▼ duck under bees  ·  ▼ mid-air = turbo toot', W / 2, 165, 15, '#ffd6dd');
-    txt('Collect milk to unlock skins in the Shop!', W / 2, 188, 15, '#bfe3ff');
-    txt((best > 0 ? 'Best ' + best + '  ·  ' : '') + 'Milk bank: ' + save.bank, W / 2, 214, 16, '#ffe066');
+    const narrow = W < 760, fz = narrow ? 18 : 15;
+    txt('Tap ▲ / SPACE / the track to start', W / 2, 135, narrow ? 22 : 20);
+    txt('▼ duck under bees  ·  ▼ mid-air = turbo toot', W / 2, 165, fz, '#ffd6dd');
+    txt('Collect milk to unlock skins in the Shop!', W / 2, 189, fz, '#bfe3ff');
+    txt((best > 0 ? 'Best ' + best + '  ·  ' : '') + 'Milk bank: ' + save.bank, W / 2, 214, narrow ? 18 : 16, '#ffe066');
+    if (XMAS) txt('★ MERRY CHRISTMAS! Find gifts on the track ★', W / 2, 240, narrow ? 17 : 15, '#ffffff', 'center', '#b01c2e');
   } else if (m === 'countdown') {
     const words = ['READY...', 'SET...'];
     const s = Math.floor(state.cd / 0.55);
@@ -1296,7 +1430,7 @@ function drawScreensInner() {
     ctx.fillStyle = '#fff0bd'; ctx.fillRect(W / 2 - 182, 64, 364, 168);
     txt('OOF! GAME OVER', W / 2, 86, 30, '#ff5d5d');
     txt('Score ' + state.score, W / 2, 116, 20, '#fff');
-    txt('+' + state.milk + ' milk  +' + state.runBonus + ' bonus  ·  bank ' + save.bank, W / 2, 140, 16, '#bfe3ff');
+    txt('+' + state.milk + ' milk  +' + (state.runBonus + state.giftMilk) + ' bonus  ·  bank ' + save.bank, W / 2, 140, 16, '#bfe3ff');
     if (state.newBest) txt('★ NEW BEST! ★', W / 2, 164, 20, '#ffd700'); else txt('Best ' + best, W / 2, 164, 16, '#fff');
     const ng = nextGoal();
     if (ng) txt(save.bank >= ng.price ? 'You can unlock ' + ng.name + '! Open Shop' : 'Next: ' + ng.name + ' ' + save.bank + '/' + ng.price, W / 2, 188, 15, save.bank >= ng.price ? '#7cdc6c' : '#ffd6f0');
@@ -1333,6 +1467,13 @@ function render() {
   drawPlayer();
   drawParts();
   drawBubble();
+  if (state.zoneFade > 0) { ctx.fillStyle = 'rgba(255,255,255,' + clamp(state.zoneFade / 0.7, 0, 1) * 0.85 + ')'; ctx.fillRect(0, H - VH, W, VH); }
+  if (state.tut && state.tut.prompt && state.mode === 'play') {
+    const big = W < 760 ? 30 : 26, pulse = 1 + 0.06 * Math.sin(state.anim * 10);
+    ctx.save(); ctx.translate(W / 2, 110); ctx.scale(pulse, pulse);
+    txt(state.tut.prompt === 'jump' ? 'TAP ▲ TO JUMP!' : 'HOLD ▼ TO DUCK!', 0, 0, big, state.tut.prompt === 'jump' ? '#ffe066' : '#ffb3c0');
+    ctx.restore();
+  }
   if (debugBoxes) {
     ctx.strokeStyle = '#0f0'; ctx.lineWidth = 1;
     const b = playerBox(); ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -1422,7 +1563,7 @@ function renderModal() {
   if (modalKind === 'shop') {
     mTitle.textContent = 'Shop';
     mTabs.innerHTML = [['skins', 'Skins'], ['hats', 'Hats'], ['themes', 'Themes']].map(([k, l]) => '<button data-tab="' + k + '" class="' + (k === shopTab ? 'on' : '') + '">' + l + '</button>').join('');
-    mBody.innerHTML = '<div class="grid">' + SHOP[shopTab].map(it => cardHTML(shopTab, it)).join('') + '</div>';
+    mBody.innerHTML = '<div class="grid">' + SHOP[shopTab].filter(it => !isHidden(shopTab, it)).map(it => cardHTML(shopTab, it)).join('') + '</div>';
     prevLoop = requestAnimationFrame(previewLoop);
   } else if (modalKind === 'daily') {
     const d = todayDaily(), done = dailyDone();
@@ -1431,8 +1572,8 @@ function renderModal() {
   } else if (modalKind === 'stats') {
     const st = save.stats;
     const rows = [['Runs', st.runs], ['Best score', Math.max(best, st.bestRun)], ['Distance run', st.dist + ' m'], ['Milk drunk', st.milk], ['Milk in bank', save.bank],
-      ['Bananas slipped on', st.slips], ['Bananas jumped', st.dodges], ['Obstacles squished', st.squished], ['Obstacles sneezed away', st.sneezed], ['Coach gave up', st.coachLost]];
-    const achs = Object.entries(ACH).map(([k, a]) => {
+      ['Bananas slipped on', st.slips], ['Bananas jumped', st.dodges], ['Obstacles squished', st.squished], ['Obstacles sneezed away', st.sneezed], ['Coach gave up', st.coachLost], ['Furthest zone', st.bestZone + 1]].concat(XMAS || st.gifts ? [['Gifts opened', st.gifts]] : []);
+    const achs = Object.entries(ACH).filter(([k]) => { const it = SKINS.concat(HATS).find(x => x.ach === k); return !(it && it.event && isHidden(SKINS.includes(it) ? 'skins' : 'hats', it)); }).map(([k, a]) => {
       const it = SKINS.concat(HATS).find(x => x.ach === k), have = it && (save.owned.includes(it.id) || save.hats.includes(it.id)), p = have ? a.goal : Math.min(a.progress(), a.goal);
       return '<div class="ach' + (p >= a.goal ? ' done' : '') + '"><b>' + a.text + '</b><span>Unlocks ' + (it ? it.name : '') + ' · ' + p + '/' + a.goal + '</span><div class="bar"><i style="width:' + Math.round(p / a.goal * 100) + '%"></i></div></div>';
     }).join('');
@@ -1449,7 +1590,7 @@ mBody.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b || modalKind !== 'shop') return;
   const it = SHOP[shopTab].find(x => x.id === b.dataset.id); if (!it) return;
   if (b.dataset.act === 'buy') {
-    if (ownedList(shopTab).includes(it.id) || !it.price || save.bank < it.price) return;
+    if (ownedList(shopTab).includes(it.id) || !it.price || save.bank < it.price || isHidden(shopTab, it)) return;
     save.bank -= it.price; ownedList(shopTab).push(it.id); sfx.buy(); toast('Unlocked ' + it.name + '!');
   }
   if (!ownedList(shopTab).includes(it.id)) return;
@@ -1542,7 +1683,11 @@ function selfTest() {
   }
   for (const h of HATS) ok(h.id === 'none' || !!HAT_SPR[h.id], 'hat sprite missing: ' + h.id);
   for (const th of THEMES) { const t = themeTiles(th); ok(t.stands.width === 480 && t.track.width === 256, 'theme tiles: ' + th.id); }
-  const priced = SKINS.filter(k => k.price);
+  const priced = SKINS.filter(k => k.price && !k.event);
+  ok(Object.values(SONGS).every(sg => sg.mel.length === sg.bass.length && sg.mel.length > 0), 'song lengths');
+  ok(SPR.gift && SPR.gift.w > 0 && HAT_SPR.santa && ACC_SPR.icing, 'christmas sprites');
+  ok(ACH.xmas30 && SKINS.some(k => k.event) && HATS.some(h => h.event), 'christmas items');
+  ok(minGap(START_SPEED) + START_SPEED * 0.9 > 0 && ZONE_MODS.length > 1, 'zone data');
   ok(priced.every((k, i) => i === 0 || k.price > priced[i - 1].price), 'skin prices should go up with rarity');
   ok(DAILIES.every(d => d.goal > 0 && d.reward > 0), 'daily challenge data');
   if (fails.length) console.error('[Nailong Dash self-test] FAILED:', fails);
@@ -1552,6 +1697,36 @@ function selfTest() {
 const testFails = selfTest();
 if (testFails.length) state.error = 'self-test: ' + testFails[0];
 
+function tutUpdate() {
+  const T = state.tut;
+  if (!T || state.mode !== 'play') { if (T) T.prompt = null; return 1; }
+  let scale = 1; T.prompt = null;
+  for (const o of state.obstacles) {
+    if (!o.tut || o.tutDone) continue;
+    const d = o.x + o.hb.x - (player.x + HB.stand.x + HB.stand.w);
+    if (d < -o.hb.w - 10 || o.dead) { o.tutDone = true; T.passed++; continue; }
+    if (d < 150) {
+      T.prompt = o.tut;
+      if (o.tut === 'jump' ? !player.onGround : isDuckHeld()) o.tutOk = true;
+      if (!o.tutOk && d > 0) scale = 0.25;        // slow-mo until they press the right button
+    }
+    break;
+  }
+  if (T.passed >= 3 && !T.finished) {
+    T.finished = true; save.tut = true; persist();
+    banner('YOU GOT IT!', 'Collect milk and spend it in the Shop'); sfx.best();
+  }
+  return scale;
+}
+let hintShown = '';
+function syncHints() {
+  const want = state.tut && state.tut.prompt && state.mode === 'play' ? state.tut.prompt : '';
+  if (want === hintShown) return;
+  hintShown = want;
+  document.getElementById('up').classList.toggle('hint', want === 'jump');
+  document.getElementById('down').classList.toggle('hint', want === 'duck');
+}
+
 // ---------- main loop with error guard ----------
 let last = performance.now();
 function frame(now) {
@@ -1560,9 +1735,10 @@ function frame(now) {
   dt = Math.min(dt, 0.05);                       // tab switches / hitches can't teleport anything
   const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
   try {
-    for (let i = 0; i < steps; i++) update(dt / steps);
+    const ts = tutUpdate();
+    for (let i = 0; i < steps; i++) update(dt / steps * ts);
     render();
-    syncMenu();
+    syncMenu(); syncHints(); musicTick();
   } catch (e) {
     console.error(e);
     state.error = String(e && e.message || e).slice(0, 60);
@@ -1586,7 +1762,7 @@ installBtn.addEventListener("click", async e => {
 });
 window.addEventListener("appinstalled", () => { installBtn.hidden = true; installPrompt = null; });
 checkAch();
-window.__nailong = { save, persist, openModal, closeModal, drawSkinLayers, skinSprites, SKINS, HATS, THEMES, applyTheme, setSkin, dailyCheck, todayDaily, addItem, spawnCoach, achoo, state, player, selfTest, BEE_Y, STAND_TOP, CROUCH_TOP, startCountdown, pressJump, releaseJump, pressDuck, releaseDuck };
+window.__nailong = { XMAS, tutUpdate, musicState: () => ({ on: musicOn, wanted: musicWanted(), gain: mGain ? mGain.gain.value : null, step: mStep }), updateZone, save, persist, openModal, closeModal, drawSkinLayers, skinSprites, SKINS, HATS, THEMES, applyTheme, setSkin, dailyCheck, todayDaily, addItem, spawnCoach, achoo, state, player, selfTest, BEE_Y, STAND_TOP, CROUCH_TOP, startCountdown, pressJump, releaseJump, pressDuck, releaseDuck };
 }
 </script>
 </body>
